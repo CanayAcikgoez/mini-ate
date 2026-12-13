@@ -11,15 +11,28 @@ die zentralen Effekte des Testens in einem überschaubaren Rahmen: 96\,\% Abdeck
 64~Zufallsmustern, 100\,\% der testbaren Fehler mit zwei zusätzlichen deterministischen
 Mustern und zwei redundante, grundsätzlich untestbare Fehler.
 
+\section{Fazit Phase 2}
+
+In Phase~2 läuft der unveränderte Prüfling auf dem PYNQ-Z1 und wird von einem externen
+Tester über JTAG geprüft. Alle Funktionstests bestehen auf der Hardware, darunter 50\,000
+Zufallsmuster bei 10\,MHz ohne eine einzige Abweichung. Mit dem über JTAG steuerbaren
+Fehlerinjektor ist auch die Fehlerkampagne auf der Hardware möglich. Sie stimmt für alle
+100~Fehler exakt mit der Simulation überein, einschließlich des Musters, bei dem ein Fehler
+zum ersten Mal auffällt. Simulation, Referenzmodell und Hardware beschreiben damit
+nachweislich dasselbe Verhalten.
+
+Die Messung über der TCK-Frequenz zeigt außerdem, wie sich Fehler im Prüfling von Fehlern im
+Messaufbau unterscheiden lassen: Bei 15\,MHz kippen einzelne Bits auf der Leseleitung,
+während die vom Prüfling berechneten Antworten korrekt bleiben. Die Grenze liegt also im
+Aufbau, nicht in der Logik.
+
 \section{Nächste Schritte}
 
 \begin{description}
-  \item[Phase 2 -- Hardware:] Der Prüfling wird für den Zynq-7020 synthetisiert. Ein AXI-GPIO-
-        Block verbindet die JTAG-Signale mit den ARM-Kernen, auf denen ein Python-Tester läuft.
-        Er erzeugt dieselben Muster wie die Testbench und vergleicht mit einem Referenzmodell in
-        Python. Für den Fehlereinbau auf Hardware erhält der Prüfling ein
-        Konfigurationsregister, das einzelne Fehler über eine eigene JTAG-Instruktion
-        aktiviert. Ziel ist dieselbe Abdeckungskurve, diesmal gemessen statt simuliert.
+  \item[Phase 2c -- Tester auf dem Board:] Ein AXI-GPIO-Block verbindet die JTAG-Signale mit
+        den ARM-Kernen des Zynq. Ein Tester in Python übernimmt dort die Aufgaben des
+        OpenOCD-Skripts, sodass das Board ohne PC und Adapter auskommt. Die Fehlerkampagne
+        dient dabei als Referenz: Sie muss wieder Fehler für Fehler dasselbe Ergebnis liefern.
   \item[Phase 3 -- BIST:] Ein Memory-BIST mit dem March-C$-$-Algorithmus prüft einen Block-RAM;
         ein Logic-BIST mit LFSR und MISR prüft die MAC-Einheit ohne externen Tester. Beide
         werden über eigene JTAG-Instruktionen gestartet und ausgelesen.

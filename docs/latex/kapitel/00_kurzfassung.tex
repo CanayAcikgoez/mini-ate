@@ -19,10 +19,18 @@ Fehler aufdecken. Zwei gezielt berechnete Zusatzmuster schließen die Lücke zu 
 testbaren Fehler; die verbleibenden zwei Fehler liegen in redundanter Logik und sind
 grundsätzlich nicht testbar.
 
-Die weiteren Phasen bringen das System auf ein PYNQ-Z1-Board: Die ARM-Kerne des Zynq
-übernehmen die Rolle des Testers, die programmierbare Logik enthält den Prüfling. Geplant
-sind außerdem Memory- und Logic-BIST, Testmuster aus einem Open-Source-ATPG-Werkzeug, eine
-UVM-Testumgebung sowie eine Anbindung an Sprachmodelle über das Model Context Protocol.
+In der zweiten Phase läuft derselbe Prüfling auf einem PYNQ-Z1-Board. Ein PC mit einem
+FT4232H-JTAG-Adapter und OpenOCD übernimmt die Rolle des Testers. Auf der Hardware bestehen
+alle Funktionstests, darunter 50\,000~Zufallsmuster bei 10\,MHz TCK ohne Abweichung. Für die
+Fehlerkampagne erhält der Prüfling einen synthesefähigen Fehlerinjektor, der sich über eine
+eigene JTAG-Instruktion steuern lässt. Die auf der Hardware gemessene Fehlerkampagne stimmt
+für alle 100~Fehler exakt mit der Simulation überein, bis hin zum ersten erkennenden Muster.
+Eine Messung über der TCK-Frequenz zeigt die Grenze des Aufbaus: Ab 15\,MHz treten Lesefehler
+auf der JTAG-Verbindung auf, während der Prüfling selbst weiter korrekt arbeitet.
+
+Geplant sind als Nächstes ein Tester auf den ARM-Kernen des Zynq, Memory- und Logic-BIST,
+Testmuster aus einem Open-Source-ATPG-Werkzeug, eine UVM-Testumgebung sowie eine Anbindung an
+Sprachmodelle über das Model Context Protocol.
 
 \clearpage
 \section*{Abstract}
@@ -35,5 +43,10 @@ responses against a reference model. Phase~1 implements a TAP controller, an 85-
 chain and an 8$\times$8-bit multiply-accumulate unit in SystemVerilog, verified by a
 self-checking testbench. A simulated campaign of 100 stuck-at faults reaches 96\,\% coverage
 with 64 random patterns and 100\,\% of all testable faults with two additional deterministic
-patterns. Later phases move the system onto a PYNQ-Z1 board, with the Zynq ARM cores acting as
-the tester.
+patterns. In phase~2 the same design runs on a PYNQ-Z1 board, tested by a PC with an FT4232H
+JTAG adapter and OpenOCD. All functional tests pass on hardware, including 50,000 random
+patterns at 10\,MHz TCK. A synthesizable fault injector, controlled through its own JTAG
+instruction, brings the fault campaign onto the FPGA: for all 100 faults the measured result
+matches the simulation exactly, down to the first detecting pattern. A TCK frequency sweep
+shows read errors on the JTAG link from 15\,MHz on, while the device itself still responds
+correctly.

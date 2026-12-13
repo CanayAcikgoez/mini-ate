@@ -118,6 +118,7 @@ Instruktionen.
     \code{0001} & IDCODE    & 32 & Kennung \code{0x1A7E0001}, aktiv nach Reset \\
     \code{0010} & SCAN      & 85 & Testkette: PI-Zellen, Scan-Kette, PO-Zellen \\
     \code{0011} & DUT\_RESET & 1 & hält das Zustandsregister im Reset \\
+    \code{0100} & FI\_CFG    & 10 & Fehlerinjektion für den Hardwaretest (Phase~2) \\
     \code{1111} & BYPASS    & 1  & Pflicht-Bypassregister \\
     sonst       & --        & 1  & wie BYPASS \\
     \bottomrule
@@ -199,8 +200,8 @@ Funktion ihr Eingangssignal unverändert durch.
   \end{tabular}
 \end{table}
 
-Die Fehlerinjektion ist nur in der Simulation vorhanden. Wird das Design mit dem Makro
-\code{SYNTHESIS} übersetzt, verbindet \code{mac8\_core.sv} die Signale direkt, und auf dem
-FPGA entsteht keine zusätzliche Logik. Für den späteren Hardwaretest (Phase~2) wird der
-Fehlereinbau stattdessen über ein Konfigurationsregister umgesetzt, und in Phase~4 ersetzt eine
+Das Paket \code{fi\_pkg} ist nur in der Simulation vorhanden. Wird das Design mit dem Makro
+\code{SYNTHESIS} übersetzt, entfällt es. Für den Hardwaretest erhält der Prüfling in Phase~2
+einen zweiten, synthesefähigen Injektor auf denselben Signalen, den der Tester über die
+JTAG-Instruktion \code{FI\_CFG} steuert (Abschnitt~\ref{sec:hw_fi}). In Phase~4 ersetzt eine
 echte Fehlersimulation auf Gatterebene diese vereinfachte Variante.

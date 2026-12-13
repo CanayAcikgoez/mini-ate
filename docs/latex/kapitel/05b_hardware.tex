@@ -1,0 +1,253 @@
+\chapter{Hardware-Aufbau und Messungen (Phase 2)}
+\label{chap:hardware}
+
+In Phase~2 läuft derselbe Prüfling auf echter Hardware. Der RTL-Code aus Phase~1 wird dafür
+nicht verändert, sondern nur um einen FPGA-Top-Level und um einen Fehlerinjektor ergänzt,
+der sich über JTAG steuern lässt. Als Tester dient zunächst ein PC mit einem JTAG-Adapter.
+Damit entspricht der Aufbau dem industriellen Vorbild besonders genau: Der Tester ist ein
+eigenes Gerät und erreicht den Prüfling ausschließlich über dessen Testanschlüsse. Alle
+Zahlen in diesem Kapitel stammen aus Messläufen auf dem Board; die Logs liegen im Repository
+unter \code{tester/logs/}.
+
+\section{Messaufbau}
+\label{sec:hw_aufbau}
+
+Abbildung~\ref{fig:hwsetup} zeigt den Aufbau. Der PC steuert über USB einen FT4232H, einen
+Baustein mit vier seriellen Kanälen, von denen Kanal~B im MPSSE-Modus als JTAG-Master
+arbeitet \cite{ft4232h}. Die Software dazu ist OpenOCD \cite{openocd}. Die JTAG-Leitungen
+führen über Steckkabel auf die PMOD-Stecker des PYNQ-Z1. Das Board selbst wird über seinen
+eigenen USB-JTAG-Anschluss von Vivado programmiert; dieser Weg hat mit dem Test nichts zu tun.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}[>=Stealth, font=\small,
+      box/.style={draw, thick, rounded corners=3pt, align=center, minimum height=1.0cm},
+      grp/.style={draw, dashed, rounded corners=6pt, inner sep=9pt}]
+    \node[box, fill=ateblue!10, minimum width=3.0cm] (ocd) at (0,0) {OpenOCD +\\Testskript (Tcl)};
+    \node[box, fill=ateblue!10, minimum width=3.0cm, below=0.5cm of ocd] (viv) {Vivado\\{\scriptsize Bitfile laden}};
+    \node[grp, fit=(ocd)(viv), label={[font=\small\bfseries]above:PC (Tester)}] (pc) {};
+    \node[box, fill=ateorange!12, minimum width=2.0cm, right=1.1cm of ocd] (ft) {FT4232H\\{\scriptsize Kanal B}};
+    \node[box, fill=ategreen!10, minimum width=3.4cm, right=2.3cm of ft] (dut) {Prüfling\\{\scriptsize TAP, Scan, FI\_CFG}};
+    \node[box, fill=gray!10, minimum width=3.4cm, below=0.5cm of dut] (jtagz) {Board-JTAG\\{\scriptsize Konfiguration}};
+    \node[grp, fit=(dut)(jtagz), label={[font=\small\bfseries]above:PYNQ-Z1 (Zynq-7020)}] (pynq) {};
+    \draw[<->, thick] (ocd) -- node[above, font=\scriptsize] {USB} (ft);
+    \draw[->, very thick, ateblue] ($(ft.east)+(0,0.18)$) -- node[above, font=\scriptsize, align=center, pos=0.4] {TCK, TMS,\\TDI, TRST\#} ($(dut.west)+(0,0.18)$);
+    \draw[<-, very thick, ateblue] ($(ft.east)+(0,-0.18)$) -- node[below, font=\scriptsize, pos=0.4] {TDO} ($(dut.west)+(0,-0.18)$);
+    \draw[->, thick] (viv) -- node[below, font=\scriptsize] {USB} (jtagz);
+  \end{tikzpicture}
+  \caption{Messaufbau in Phase~2: PC mit FT4232H als externer Tester}
+  \label{fig:hwsetup}
+\end{figure}
+
+\begin{table}[htb]
+  \centering
+  \caption{Belegung der JTAG-Signale auf dem PYNQ-Z1}
+  \label{tab:pins}
+  \begin{tabular}{@{}l l l l@{}}
+    \toprule
+    Signal & FT4232H, Kanal B & FPGA-Pin & Bemerkung \\
+    \midrule
+    TCK    & BDBUS0 & Y7  & einziger Takt des Prüflings \\
+    TDI    & BDBUS1 & T14 & \\
+    TDO    & BDBUS2 & U12 & wechselt mit fallender TCK-Flanke \\
+    TMS    & BDBUS3 & V13 & Pull-up im FPGA \\
+    TRST\# & BDBUS7 & M19 & optional, Pull-up im FPGA \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Pins sind dieselben, über die im Studienprojekt der JTAG-Zugang eines RISC-V-SoC auf
+demselben Board lief. Eine einzige Verkabelung bedient damit beide Designs.
+
+\section{FPGA-Top-Level}
+
+Der Top-Level \code{mini\_ate\_z1\_top.sv} bindet \code{ate\_dut\_top} unverändert ein und
+führt nur die JTAG-Signale nach außen. Der 125-MHz-Takt des Boards treibt ausschließlich
+Status-LEDs: einen Herzschlag, an dem man sieht, dass das Bitfile läuft, den Pegel von TRST\#
+und eine verlängerte Anzeige, solange der TAP schiebt. Er erreicht den Prüfling nie, sodass
+TCK weiterhin der einzige Takt der Testlogik bleibt.
+
+TCK kommt über einen gewöhnlichen PMOD-Pin, nicht über einen taktfähigen Eingang. Vivado
+verlangt dafür die Eigenschaft \code{CLOCK\_DEDICATED\_ROUTE FALSE}; bei JTAG-Frequenzen im
+Megahertzbereich ist das unkritisch. Die Constraints legen TCK mit 8\,MHz als Zeitvorgabe an.
+Das fertige Design belegt 284~LUTs und 216~Flipflops, also weniger als 1\,\% des Zynq-7020,
+und erfüllt das Timing mit einem Puffer von 5,0\,ns (Setup) bzw. 0,06\,ns (Hold). Das Bitfile
+entsteht über ein Skript im Non-Project-Modus von Vivado (\code{fpga/build.tcl}).
+
+\section{Tester auf dem PC}
+\label{sec:hw_tester}
+
+Das Testprogramm \code{mini\_ate\_tests.tcl} ist ein Skript für den eingebauten
+Tcl-Interpreter von OpenOCD. OpenOCD übernimmt nur die Bitebene: Mit \code{irscan} und
+\code{drscan} lädt es Instruktionen und schiebt Datenregister beliebiger Länge. Alles andere
+liegt im Skript:
+\begin{itemize}
+  \item ein eigenes Referenzmodell der MAC-Einheit, wie in der Testbench aus der
+        Spezifikation geschrieben,
+  \item derselbe Xorshift-Generator mit derselben Reihenfolge der Zufallszahlen,
+  \item die Abbildung zwischen Kettenposition und Schiebereihenfolge sowie
+  \item die Tests aus Kapitel~\ref{chap:verifikation} einschließlich der Fehlerkampagne.
+\end{itemize}
+
+Dass Testbench und Skript wirklich dieselben Muster erzeugen, wurde getrennt geprüft: Beide
+Generatoren liefern für denselben Startwert Bit für Bit identische Werte für den Flush-Test
+und die ersten Muster. Damit lassen sich Simulation und Hardware Fehler für Fehler
+vergleichen.
+
+Ein PowerShell-Skript (\code{run\_board.ps1}) lädt das Bitfile, startet OpenOCD mit Startwert,
+Musterzahl und TCK-Frequenz und schreibt ein Log. Ein zweites Skript
+(\code{compare\_faults.ps1}) vergleicht die \code{FAULT}-Zeilen eines Hardware-Logs mit
+denen eines Simulationslogs.
+
+\section{Fehlerinjektion auf Hardware}
+\label{sec:hw_fi}
+
+Das Paket \code{fi\_pkg} aus Abschnitt~\ref{sec:impl_fi} wirkt nur in der Simulation. Auf
+dem FPGA übernimmt diese Aufgabe ein Fehlerinjektor, den der Tester über eine eigene
+JTAG-Instruktion steuert. Er sitzt auf denselben fünf Signalgruppen wie \code{fi\_pkg}
+(Tabelle~\ref{tab:fisites}) und verwendet dieselbe Nummerierung der Fehlerorte.
+
+Die Instruktion \code{FI\_CFG} (\code{0100}) schaltet ein 10-Bit-Datenregister zwischen TDI
+und TDO (Tabelle~\ref{tab:ficfg}). Wie bei einem echten JTAG-Datenregister gibt es eine
+Schiebestufe und eine Übernahmestufe: In \emph{Capture-DR} wird die aktive Einstellung in die
+Schiebestufe geladen und kann so zurückgelesen werden, in \emph{Update-DR} wird die neu
+geschobene Einstellung aktiv. TRST\# und der Zustand \emph{Test-Logic-Reset} löschen das
+Register. Ein TAP-Reset führt damit immer zum fehlerfreien Prüfling zurück.
+
+\begin{table}[htb]
+  \centering
+  \caption{Aufbau des Registers \code{FI\_CFG}}
+  \label{tab:ficfg}
+  \begin{tabular}{@{}l l l@{}}
+    \toprule
+    Bits & Feld & Bedeutung \\
+    \midrule
+    9   & \code{en}    & 1: Fehler aktiv \\
+    8   & \code{value} & fester Wert: 0 = stuck-at-0, 1 = stuck-at-1 \\
+    7:5 & \code{site}  & Fehlerort 0 bis 4 (\code{FI\_PROD} bis \code{FI\_ZERO}) \\
+    4:0 & \code{bit}   & Bit innerhalb der Signalgruppe \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+In \code{mac8\_core.sv} läuft jede der fünf Signalgruppen durch eine kleine Funktion
+(Listing~\ref{lst:hwfi}). Sie ist im Gegensatz zu \code{fi\_pkg} synthesefähig. In der
+Simulation durchlaufen die Signale beide Injektoren nacheinander; aktiv ist immer nur einer.
+
+\begin{lstlisting}[caption={Synthesefähiger Fehlerinjektor (Auszug aus \code{mac8\_core.sv})},
+                   label={lst:hwfi}]
+function automatic logic [31:0] hw_fi(input logic [31:0] v, input logic [2:0] site,
+                                      input logic [9:0] cfg);
+  logic [31:0] r;
+  r = v;
+  if (cfg[9] && cfg[7:5] == site) r[cfg[4:0]] = cfg[8];
+  return r;
+endfunction
+
+prod_w = hw_fi(32'(16'(a) * 16'(b)), 3'd0, fi_cfg_i);
+sum_w  = hw_fi(32'({1'b0, acc_q} + {5'b0, prod_w[15:0]}), 3'd1, fi_cfg_i);
+\end{lstlisting}
+
+Bevor der Injektor auf die Hardware ging, wurde er in der Simulation gegen \code{fi\_pkg}
+geprüft. Der neue Test T7 der Testbench wiederholt die gesamte Fehlerkampagne, setzt aber jeden
+Fehler über JTAG statt direkt. Für alle 100~Fehler stimmen Ergebnisklasse und Index des ersten
+erkennenden Musters mit T5 überein. Die Ergebnisse aus Phase~1 bleiben unverändert.
+
+Injektor und Register kosten zusammen 80~LUTs und 20~Flipflops. Streng genommen ist das untersuchte Design damit
+nicht mehr exakt das ursprüngliche: Jedes Bit der fünf Signalgruppen läuft zusätzlich durch
+einen Multiplexer. Bei abgeschaltetem Fehler verhält es sich aber identisch, und genau das
+prüfen die Funktionstests. Diese Art der Fehlerbewertung heißt \emph{Fehleremulation}: Die
+Fehler werden nicht simuliert, sondern in echter Hardware eingebaut und mit Testmustern
+gesucht.
+
+\section{Ergebnisse}
+
+Tabelle~\ref{tab:hwtests} fasst die Messungen zusammen. Bis 10\,MHz TCK lief jeder Test
+fehlerfrei.
+
+\begin{table}[htb]
+  \centering
+  \caption{Tests auf dem PYNQ-Z1}
+  \label{tab:hwtests}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    Test & Prüft & Ergebnis \\
+    \midrule
+    T1 & IDCODE: Kettensuche von OpenOCD nach TAP-Reset und gezieltes Auslesen
+         & \code{0x1A7E0001}, \textcolor{ategreen}{bestanden} \\
+    T2 & BYPASS & \textcolor{ategreen}{bestanden} \\
+    T3 & Flush-Test der 85-Bit-Kette & \textcolor{ategreen}{bestanden} \\
+    T4 & 50\,000 Zufallsmuster bei 10\,MHz gegen das Referenzmodell
+         & 0 Abweichungen, \textcolor{ategreen}{bestanden} \\
+    T7 & \code{FI\_CFG} schreiben und zurücklesen & \textcolor{ategreen}{bestanden} \\
+    T5 & Fehlerkampagne, 100 Stuck-at-Fehler, 64 Zufallsmuster
+         & 96\,\%, mit Zusatzmustern 100\,\% der testbaren \\
+    T5 & nach der Kampagne Fehler abgeschaltet, 50 Muster & 0 Abweichungen, \textcolor{ategreen}{bestanden} \\
+    T6 & DUT\_RESET & \textcolor{ategreen}{bestanden} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection*{Fehlerkampagne}
+
+Die Fehlerkampagne auf der Hardware liefert dieselben Zahlen wie die Simulation: 96 von
+100~Fehlern werden von 64~Zufallsmustern gefunden, die zwei Zusatzmuster finden die beiden
+zufallsresistenten Fehler, und die beiden Fehler auf \code{FI\_OPDEC}, Bit~0, bleiben als
+redundant unentdeckt. Auch die Abdeckungskurve aus Abb.~\ref{fig:coverage} ist Punkt für
+Punkt dieselbe, diesmal gemessen statt simuliert.
+
+Der Vergleich geht noch weiter. Für jeden einzelnen Fehler wurden Ergebnisklasse und Index
+des ersten erkennenden Musters mit dem Simulationslog verglichen
+(Tabelle~\ref{tab:hwvergleich}). In zwei Kampagnen mit unterschiedlichem Startwert,
+unterschiedlicher Musterzahl und unterschiedlicher TCK-Frequenz stimmen alle 100~Fehler
+überein.
+
+\begin{table}[htb]
+  \centering
+  \caption{Vergleich Hardware gegen Simulation, Fehler für Fehler}
+  \label{tab:hwvergleich}
+  \begin{tabular}{@{}c c c c c@{}}
+    \toprule
+    Startwert & Zufallsmuster & TCK & identische Fehler & Dauer der Kampagne \\
+    \midrule
+    1 & 64  & 1\,MHz  & 100 von 100 & 1,7\,s \\
+    7 & 256 & 10\,MHz & 100 von 100 & 5,1\,s \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection*{Frequenzgang (Shmoo)}
+
+Um die Grenzen des Aufbaus zu kennen, wurde die TCK-Frequenz schrittweise erhöht. Der
+FT4232H teilt seinen 60-MHz-Grundtakt, deshalb liegen oberhalb von 10\,MHz nur noch die Stufen
+15 und 30\,MHz. Tabelle~\ref{tab:shmoo} zeigt das Ergebnis; in der Industrie heißt eine
+solche Messung über einem Parameter \emph{Shmoo}.
+
+\begin{table}[htb]
+  \centering
+  \caption{Ergebnis über der TCK-Frequenz}
+  \label{tab:shmoo}
+  \begin{tabularx}{\textwidth}{@{}l l X@{}}
+    \toprule
+    TCK & Muster & Ergebnis \\
+    \midrule
+    1\,MHz  & 10\,000 & \textcolor{ategreen}{fehlerfrei} \\
+    5\,MHz  & 10\,000 & \textcolor{ategreen}{fehlerfrei} \\
+    10\,MHz & 50\,000 & \textcolor{ategreen}{fehlerfrei} \\
+    15\,MHz & 10\,000 & \textcolor{ateorange}{rund 2\,\% der Muster mit einzelnen Lesefehlern} \\
+    30\,MHz & 200     & \textcolor{atered}{keine Funktion}, schon die IR-Kette liest falsche Werte \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Interessant ist das Fehlerbild bei 15\,MHz. Jede Abweichung ist ein einzelnes Bit, das als 1
+statt als 0 gelesen wird, und zwar in den letzten Bits, die aus der Kette herauskommen,
+meist in den PI-Zellen. Die Ausgänge und der Folgezustand, die der Prüfling aus genau diesen
+PI-Werten berechnet hat, sind dagegen richtig. Der Prüfling hat also korrekt gearbeitet; die
+Bits gehen erst auf dem Rückweg über TDO verloren. Die Grenze liegt damit in der Verbindung
+zwischen Adapter und Board und nicht in der Logik. Naheliegende Ursache sind die
+ungeschirmten Steckkabel; nachgemessen wurde das nicht.
+
+Der Durchsatz liegt bei rund 5\,000~Mustern pro Sekunde und hängt kaum von der TCK-Frequenz
+ab. Jedes Muster ist ein eigener USB-Austausch zwischen PC und Adapter, und diese Umläufe
+bestimmen die Geschwindigkeit, nicht der Takt.

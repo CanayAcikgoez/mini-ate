@@ -9,21 +9,31 @@
 .2 rtl/.
 .3 dut/.
 .4 fi\_pkg.sv\DTcomment{Fehlerinjektion (nur Simulation)}.
-.4 mac8\_core.sv\DTcomment{MAC-Einheit, Kombinatorik}.
+.4 mac8\_core.sv\DTcomment{MAC-Einheit, Kombinatorik, Hardware-Injektor}.
 .4 mac8\_scan.sv\DTcomment{Zustandsregister mit Scan}.
 .3 jtag/.
 .4 jtag\_tap.sv\DTcomment{TAP-Controller, Instruktionsregister}.
 .3 top/.
-.4 ate\_dut\_top.sv\DTcomment{Top-Level: TAP, Datenregister, Prüfling}.
+.4 ate\_dut\_top.sv\DTcomment{Top-Level: TAP, Datenregister, FI\_CFG, Prüfling}.
 .2 tb/.
-.3 tb\_ate\_top.sv\DTcomment{Testbench: JTAG-Master, Referenzmodell, Tests}.
+.3 tb\_ate\_top.sv\DTcomment{Testbench: JTAG-Master, Referenzmodell, Tests T1--T7}.
 .2 sim/.
 .3 run\_xsim.ps1\DTcomment{Simulation mit Vivado XSim}.
 .3 logs/\DTcomment{Logs der Simulationsläufe}.
+.2 fpga/.
+.3 rtl/mini\_ate\_z1\_top.sv\DTcomment{Top-Level für den PYNQ-Z1}.
+.3 constraints/pynq\_z1.xdc\DTcomment{Pins und Zeitvorgaben}.
+.3 build.tcl\DTcomment{Bitfile erzeugen (Non-Project-Modus)}.
+.3 program.tcl\DTcomment{Bitfile laden}.
+.3 bitstream/\DTcomment{fertiges Bitfile, Timing- und Ressourcenbericht}.
+.2 tester/.
+.3 ft4232h.cfg\DTcomment{OpenOCD-Konfiguration für den Adapter}.
+.3 mini\_ate\_tests.tcl\DTcomment{Hardwaretester mit Referenzmodell}.
+.3 run\_board.ps1\DTcomment{Bitfile laden und Tests starten}.
+.3 compare\_faults.ps1\DTcomment{Vergleich Hardware gegen Simulation}.
+.3 logs/\DTcomment{Logs der Messläufe}.
 .2 docs/.
 .3 latex/\DTcomment{diese Dokumentation}.
-.2 python/\DTcomment{Tester für den PYNQ (Phase 2)}.
-.2 fpga/\DTcomment{Vivado-Projekt und Constraints (Phase 2)}.
 }
 \end{minipage}
 
@@ -41,7 +51,7 @@ Die Ausgabe enthält eine Zeile pro Test (\code{RESULT}), die Abdeckungskurve
 (\code{CURVE}) und im vollständigen Log eine Zeile pro Fehler (\code{FAULT}) mit Fehlerort,
 Bit, Fehlerart, Ergebnis und Index des ersten erkennenden Musters.
 
-\begin{lstlisting}[language={}, numbers=none, caption={Ausgabe des Simulationslaufs (Phase 1)}]
+\begin{lstlisting}[language={}, numbers=none, caption={Ausgabe des Simulationslaufs (Auszug)}]
 RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
 RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
 RESULT T3 chain flush, length 85: PASS
@@ -54,6 +64,45 @@ CURVE 1 patterns: 20.0 %
 CURVE 8 patterns: 67.0 %
 CURVE 16 patterns: 95.0 %
 CURVE 64 patterns: 96.0 %
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
+RESULT T7 JTAG fault injection: 100 of 100 faults give the same result as
+       fi_pkg PASS
 RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
 TB_ATE_TOP: ALL TESTS PASSED (0 errors)
+\end{lstlisting}
+
+\chapter{Hardwaretest ausführen}
+
+Voraussetzungen sind ein PYNQ-Z1, ein FT4232H, dessen Kanal~B nach Tabelle~\ref{tab:pins}
+verdrahtet ist, sowie Vivado und OpenOCD (getestet mit xPack OpenOCD~0.12). Aus dem Ordner
+\code{tester/}:
+
+\begin{lstlisting}[language={}, numbers=none, caption={Hardwaretest starten}]
+.\run_board.ps1                                  # Bitfile laden, T1-T7
+.\run_board.ps1 -NoProgram -NFpat 256 -Seed 7 -Khz 10000
+.\compare_faults.ps1 -HwLog logs\<Hardware-Log> -SimLog ..\sim\logs\<Simulationslog>
+\end{lstlisting}
+
+\begin{lstlisting}[language={}, numbers=none, caption={Ausgabe eines Hardwarelaufs mit Vergleich (Auszug)}]
+Info : JTAG tap: mate.tap tap/device found: 0x1a7e0001
+RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
+RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
+RESULT T3 chain flush, length 85: PASS
+RESULT T4 200 random scan patterns vs reference model: 0 mismatches PASS
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
+RESULT T5 fault campaign: 100 stuck-at faults, 96 detected with 64 random
+       patterns -> coverage 96.0 %
+RESULT T5 + 2 deterministic top-up patterns: 2 more detected -> 98.0 % of
+       all, 100.0 % of 98 testable (2 redundant)
+CURVE 1 patterns: 20.0 %
+CURVE 8 patterns: 67.0 %
+CURVE 16 patterns: 95.0 %
+CURVE 64 patterns: 96.0 %
+INFO T5 campaign took 1735 ms
+RESULT T5 fault switched off again, 50 patterns: 0 mismatches PASS
+RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
+MINI_ATE_HW: ALL TESTS PASSED (0 errors)
+
+COMPARE 100 faults in simulation, 100 on hardware, 100 identical
+        (class and first detecting pattern), 0 different PASS
 \end{lstlisting}

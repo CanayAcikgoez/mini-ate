@@ -27,8 +27,9 @@ DFT-Werkzeuge und Tester in der Industrie teuer und schwer zugänglich sind.
 \projekt{} setzt genau hier an. Statt DFT nur auf dem Papier zu betrachten, wird die gesamte
 Kette vom Scan-Design über den JTAG-Zugang bis zum Tester selbst gebaut und auf echter
 Hardware betrieben. Ein FPGA-Board mit integrierten ARM-Kernen bietet dafür eine ideale
-Grundlage: Die programmierbare Logik nimmt den Prüfling samt Teststrukturen auf, und die
-Prozessorkerne übernehmen die Rolle des Testers. So entsteht ein Testlabor im
+Grundlage: Die programmierbare Logik nimmt den Prüfling samt Teststrukturen auf. Die Rolle
+des Testers übernimmt zunächst ein PC mit JTAG-Adapter, später die Prozessorkerne des Boards.
+So entsteht ein Testlabor im
 Taschenformat, an dem sich Konzepte wie Fehlerabdeckung, zufallsresistente Fehler oder
 redundante Logik nicht nur nachlesen, sondern messen lassen.
 
@@ -50,8 +51,10 @@ entworfenen digitalen Prüfling. Im Einzelnen soll sie
 \end{itemize}
 
 Das Projekt ist in Phasen gegliedert (Kapitel~\ref{chap:architektur}). Diese Dokumentation
-beschreibt den Stand nach Phase~1: Prüfling, Scan-Kette, TAP-Controller und deren
-Verifikation inklusive einer ersten Fehlerkampagne in der Simulation.
+beschreibt den Stand nach Phase~2: Prüfling, Scan-Kette, TAP-Controller und deren
+Verifikation inklusive Fehlerkampagne in der Simulation (Phase~1) sowie den Betrieb auf dem
+PYNQ-Z1 mit einem externen Tester und einer auf der Hardware gemessenen Fehlerkampagne
+(Phase~2).
 
 \section{Aufbau der Dokumentation}
 
@@ -59,9 +62,10 @@ Kapitel~\ref{chap:grundlagen} führt in die notwendigen Grundlagen ein: Fehlermo
 Scan-Design, den JTAG-Standard und die Bewertung von Testmustern.
 Kapitel~\ref{chap:architektur} stellt die Gesamtarchitektur und den Phasenplan vor.
 Kapitel~\ref{chap:implementierung} beschreibt die Implementierung von Prüfling, Scan-Kette und
-TAP-Controller. Kapitel~\ref{chap:verifikation} zeigt die Verifikation und die Ergebnisse der
-Fehlerkampagne. Kapitel~\ref{chap:ausblick} fasst zusammen und gibt einen Ausblick auf die
-folgenden Phasen.
+TAP-Controller. Kapitel~\ref{chap:verifikation} zeigt die Verifikation in der Simulation und
+die Ergebnisse der Fehlerkampagne. Kapitel~\ref{chap:hardware} beschreibt den Aufbau auf dem
+PYNQ-Z1, den Fehlerinjektor für die Hardware und die Messergebnisse.
+Kapitel~\ref{chap:ausblick} fasst zusammen und gibt einen Ausblick auf die folgenden Phasen.
 
 \section{Umgang mit KI-gestützten Tools}
 
@@ -74,12 +78,14 @@ zum Einsatz. Eingesetzt wurde Claude (Anthropic) als Programmier- und Schreibass
         anschließend geprüft, simuliert und überarbeitet.
   \item Debugging und Review: Fehlersuche bei Simulationsläufen, Gegenchecks der
         JTAG-Zustandsmaschine gegen den Standard, Vorschläge für Testfälle.
+  \item Hardware-Inbetriebnahme: FPGA-Top-Level, Constraints, OpenOCD-Testskript und
+        Auswertung der Messläufe.
   \item Textarbeit: Strukturierung der Dokumentation, Formulierungsvorschläge.
 \end{itemize}
 
 \subsection*{Qualitätssicherung und Verantwortung}
 \begin{itemize}
   \item Alle Ergebnisse in dieser Dokumentation stammen aus tatsächlich ausgeführten
-        Simulationen; die Logdateien liegen im Repository.
+        Simulationen und Messungen auf dem Board; die Logdateien liegen im Repository.
   \item Die fachliche Verantwortung und die finale Abnahme liegen beim Verfasser.
 \end{itemize}

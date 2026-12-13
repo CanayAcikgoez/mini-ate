@@ -103,7 +103,7 @@ Rebuild the bitstream with `vivado -mode batch -source fpga/build.tcl`.
 
 ## Documentation
 
-A detailed write-up in German (theory, architecture, implementation, results, 31 pages, state of phase 1) is in [`docs/Mini-ATE_Dokumentation.pdf`](docs/Mini-ATE_Dokumentation.pdf). The LaTeX source (KOMA-Script) is in `docs/latex/`. Rebuild it with `pdflatex main.tex` (run twice), or upload the folder to Overleaf.
+A detailed write-up in German (theory, architecture, implementation, simulation and hardware results, 38 pages, state of phase 2) is in [`docs/Mini-ATE_Dokumentation.pdf`](docs/Mini-ATE_Dokumentation.pdf). The LaTeX source (KOMA-Script) is in `docs/latex/`. Rebuild it with `pdflatex main.tex` (run twice), or upload the folder to Overleaf.
 
 ## Roadmap
 

@@ -20,14 +20,14 @@ Die Testbench besteht aus drei Bausteinen:
         der Spezifikation geschrieben, damit ein Denkfehler im Entwurf nicht unbemerkt in die
         Erwartungswerte übernommen wird.
   \item[Mustergenerator:] ein eigener Xorshift-Zufallsgenerator \cite{marsaglia}. Er ist
-        reproduzierbar über einen Startwert und lässt sich in Python identisch nachbauen, sodass
+        reproduzierbar über einen Startwert und lässt sich in jeder Sprache identisch nachbauen, sodass
         der Hardwaretester in Phase~2 exakt dieselben Muster erzeugen kann.
 \end{description}
 
 \section{Funktionstests}
 
 Tabelle~\ref{tab:tests} zeigt die Tests und ihre Ergebnisse. Der vollständige Lauf dauert auf
-einem aktuellen Laptop etwa sechs Sekunden.
+einem aktuellen Laptop etwa zwölf Sekunden. Test~T7 kam in Phase~2 hinzu.
 
 \begin{table}[htb]
   \centering
@@ -42,6 +42,8 @@ einem aktuellen Laptop etwa sechs Sekunden.
     T3 & Integrität der 85-Bit-Kette (Flush-Test mit doppelter Länge) & \textcolor{ategreen}{bestanden} \\
     T4 & 200 Zufallsmuster gegen das Referenzmodell & 0 Abweichungen, \textcolor{ategreen}{bestanden} \\
     T5 & Fehlerkampagne mit 100 Stuck-at-Fehlern & siehe Abschnitt~\ref{sec:fehlerkampagne} \\
+    T7 & Fehlerkampagne erneut, jeder Fehler über JTAG (\code{FI\_CFG}) gesetzt; Vergleich
+         mit T5 & 100 von 100 gleich, \textcolor{ategreen}{bestanden} \\
     T6 & DUT\_RESET setzt das Zustandsregister zurück & \textcolor{ategreen}{bestanden} \\
     \bottomrule
   \end{tabularx}
@@ -154,7 +156,9 @@ Bezogen auf die 98 testbaren Fehler erreicht der Mustersatz damit eine Testabdec
 
 \section{Einordnung}
 
-Die Ergebnisse gelten für ein vereinfachtes Fehlermodell auf RTL-Ebene: 100 Fehler an
+Kapitel~\ref{chap:hardware} zeigt, dass die Kampagne auf der Hardware Fehler für Fehler
+dasselbe Ergebnis liefert. Die Ergebnisse gelten für ein vereinfachtes Fehlermodell auf
+RTL-Ebene: 100 Fehler an
 ausgewählten Signalen, nicht an jedem Gatteranschluss einer Netzliste. Eine industrielle
 Fehlersimulation würde für denselben Entwurf mehrere tausend Fehler betrachten. Die
 qualitativen Effekte -- steiler Anstieg, zufallsresistente Fehler, redundante Logik -- zeigen
