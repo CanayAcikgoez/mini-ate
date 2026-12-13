@@ -2,7 +2,7 @@
 
 Mini-ATE rebuilds, in miniature, what a production chip tester (ATE) and on-chip Design-for-Test structures do together. A self-designed device under test is reachable **only through an IEEE 1149.1 JTAG port**. Its state registers form a **scan chain**, and a tester shifts in patterns, applies one functional clock and compares the responses with an **independent reference model**. A **stuck-at fault campaign** measures how good a pattern set really is.
 
-The target platform is a **PYNQ-Z1** (Zynq-7020). The FPGA fabric holds the DUT with its test structures. The tester is external: a PC with an FT4232H JTAG adapter running OpenOCD. Later the ARM cores will take over that role.
+The target platform is a **PYNQ-Z1** (Zynq-7020). The FPGA fabric holds the DUT with its test structures. There are two testers: an external one (a PC with an FT4232H JTAG adapter running OpenOCD) and one in Python on the board's own ARM cores.
 
 ## Results (Phase 1, simulation)
 
@@ -53,6 +53,19 @@ TCK frequency sweep (shmoo):
 
 Throughput is about 5,000 patterns/s. USB round trips limit it, not TCK. The logs and the fault-by-fault comparisons are in [`tester/logs/`](tester/logs/).
 
+### Phase 2c: the ARM cores as the tester
+
+A second overlay ([`fpga/build_ps.tcl`](fpga/build_ps.tcl)) puts the same DUT next to the Zynq processing system. An AXI GPIO drives TCK, TMS, TDI and TRST# and reads TDO inside the chip, so no adapter and no wires are needed. A Python tester on the board's ARM cores ([`python/mini_ate_pynq.py`](python/mini_ate_pynq.py), PYNQ 3.0) loads the overlay and bit-bangs JTAG through the GPIO registers. It has its own reference model and generator and the same output format as the other testers.
+
+| Test on the ARM tester | Result |
+|---|---|
+| IDCODE, BYPASS, chain flush, FI_CFG read back, DUT_RESET | pass |
+| 10,000 random scan patterns | 0 mismatches |
+| Fault campaign, 64 random patterns + 2 top-up | 96 %, 100 % of the testable faults |
+| Fault by fault vs. simulation (SEED 1 / 64 patterns and SEED 7 / 256 patterns) | **100 of 100 identical** in both |
+
+Simulation, the PC tester and the ARM tester agree fault for fault. Bit-banging from Python reaches about 450 patterns/s (a full 64-pattern campaign takes 14 s). Without a network, files reach the board over the serial console ([`python/push_serial.ps1`](python/push_serial.ps1)).
+
 ## Architecture
 
 ```
@@ -77,6 +90,8 @@ TDI -> [19 PI cells] -> [29-bit DUT scan chain] -> [37 PO cells] -> TDO
 - `tb/tb_ate_top.sv`: JTAG master, independent reference model, xorshift pattern generator (reproducible, can be mirrored in Python), tests T1–T7 (T7 repeats the fault campaign through FI_CFG and checks every fault against fi_pkg)
 - `fpga/`: PYNQ-Z1 top level (heartbeat and status LEDs), constraints, non-project build script, prebuilt bitstream with timing and utilization reports
 - `tester/`: OpenOCD configuration for the FT4232H, hardware test script (Jim Tcl), PowerShell runner, fault-by-fault comparison with the simulation log
+- `fpga/build_ps.tcl`, `fpga/rtl/mini_ate_ps_top.sv`, `fpga/overlay/`: PYNQ overlay with Zynq PS and AXI GPIO as the JTAG master (phase 2c), prebuilt `.bit` + `.hwh`
+- `python/`: Python tester for the ARM cores, serial file transfer, logs
 
 ## Run it
 
@@ -101,9 +116,15 @@ cd tester
 
 Rebuild the bitstream with `vivado -mode batch -source fpga/build.tcl`.
 
+On the ARM cores (PYNQ 3.0 image, root shell on the board, files in one folder):
+
+```bash
+python3 mini_ate_pynq.py --n-pat 10000 --n-fpat 256 --seed 7
+```
+
 ## Documentation
 
-A detailed write-up in German (theory, architecture, implementation, simulation and hardware results, 38 pages, state of phase 2) is in [`docs/Mini-ATE_Dokumentation.pdf`](docs/Mini-ATE_Dokumentation.pdf). The LaTeX source (KOMA-Script) is in `docs/latex/`. Rebuild it with `pdflatex main.tex` (run twice), or upload the folder to Overleaf.
+A detailed write-up in German (theory, architecture, implementation, simulation and hardware results, 40 pages, state of phase 2c) is in [`docs/Mini-ATE_Dokumentation.pdf`](docs/Mini-ATE_Dokumentation.pdf). The LaTeX source (KOMA-Script) is in `docs/latex/`. Rebuild it with `pdflatex main.tex` (run twice), or upload the folder to Overleaf.
 
 ## Roadmap
 
@@ -112,7 +133,7 @@ A detailed write-up in German (theory, architecture, implementation, simulation 
 | 1 | DUT, scan chain, JTAG TAP, self-checking testbench, simulated fault campaign | done |
 | 2a | PYNQ-Z1 bitstream, external JTAG tester (FT4232H + OpenOCD), random patterns vs. reference model on hardware, TCK shmoo | done |
 | 2b | Hardware fault injection over JTAG (FI_CFG), fault campaign on hardware, fault-by-fault match with simulation | done |
-| 2c | Tester on the ARM cores (JTAG over AXI GPIO), no PC needed | planned |
+| 2c | Tester in Python on the ARM cores (JTAG over AXI GPIO), no PC or adapter needed | done |
 | 3 | Memory BIST (March C−) for a block RAM, logic BIST with LFSR + MISR | planned |
 | 4 | Gate-level stuck-at fault simulation and patterns from an open-source ATPG tool | planned |
 | 5 | UVM environment (JTAG agent, scoreboard, coverage) | planned |

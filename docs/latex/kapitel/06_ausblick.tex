@@ -26,13 +26,16 @@ Messaufbau unterscheiden lassen: Bei 15\,MHz kippen einzelne Bits auf der Lesele
 während die vom Prüfling berechneten Antworten korrekt bleiben. Die Grenze liegt also im
 Aufbau, nicht in der Logik.
 
+Schließlich läuft der Tester auch auf den ARM-Kernen des Boards selbst, ohne PC und Adapter.
+Auch er liefert für alle 100~Fehler dasselbe Ergebnis. Damit ist die Zielarchitektur aus
+Kapitel~\ref{chap:architektur} erreicht.
+
 \section{Nächste Schritte}
 
 \begin{description}
-  \item[Phase 2c -- Tester auf dem Board:] Ein AXI-GPIO-Block verbindet die JTAG-Signale mit
-        den ARM-Kernen des Zynq. Ein Tester in Python übernimmt dort die Aufgaben des
-        OpenOCD-Skripts, sodass das Board ohne PC und Adapter auskommt. Die Fehlerkampagne
-        dient dabei als Referenz: Sie muss wieder Fehler für Fehler dasselbe Ergebnis liefern.
+  \item[Schiebe-Einheit in Hardware:] Ein kleiner JTAG-Master in der programmierbaren Logik,
+        der ganze Datenregister auf einmal schiebt, beschleunigt den Tester auf den ARM-Kernen
+        gegenüber dem Bit-Bang aus Python deutlich.
   \item[Phase 3 -- BIST:] Ein Memory-BIST mit dem March-C$-$-Algorithmus prüft einen Block-RAM;
         ein Logic-BIST mit LFSR und MISR prüft die MAC-Einheit ohne externen Tester. Beide
         werden über eigene JTAG-Instruktionen gestartet und ausgelesen.

@@ -22,3 +22,5 @@ docs/latex/main.pdf
 fpga/build/
 tester/logs/program_*.log
 fpga/clockInfo.txt
+fpga/build_ps/
+fpga/.Xil/

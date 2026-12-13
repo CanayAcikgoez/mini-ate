@@ -251,3 +251,47 @@ ungeschirmten Steckkabel; nachgemessen wurde das nicht.
 Der Durchsatz liegt bei rund 5\,000~Mustern pro Sekunde und hängt kaum von der TCK-Frequenz
 ab. Jedes Muster ist ein eigener USB-Austausch zwischen PC und Adapter, und diese Umläufe
 bestimmen die Geschwindigkeit, nicht der Takt.
+
+\section{Tester auf den ARM-Kernen (Phase 2c)}
+\label{sec:hw_arm}
+
+Im letzten Schritt von Phase~2 übernehmen die ARM-Kerne des Zynq die Rolle des Testers, wie
+in der Zielarchitektur aus Abb.~\ref{fig:system}. Ein zweites Bitfile (ein \emph{Overlay} im
+Sinne von PYNQ) enthält neben dem unveränderten Prüfling das Processing System und einen
+AXI-GPIO-Block. Dessen erster Kanal treibt TCK, TMS, TDI und TRST\#, der zweite liest TDO.
+TCK läuft dabei über einen globalen Taktpuffer und bleibt der einzige Takt des Prüflings. Die
+JTAG-Leitungen verlaufen vollständig im Chip; Adapter und Steckkabel entfallen.
+
+Auf dem Board läuft PYNQ~3.0 (Ubuntu~22.04). Der Tester ist ein Python-Programm
+(\code{mini\_ate\_pynq.py}). Es lädt das Overlay, findet die Adresse des GPIO-Blocks in der Hardwarebeschreibung
+(\code{.hwh}) und erzeugt die JTAG-Signale per Bit-Bang über die GPIO-Register. Ein TCK-Takt
+besteht aus zwei Schreib- und einem Lesezugriff: TMS und TDI bei niedrigem TCK setzen, TDO
+lesen, TCK anheben. Referenzmodell, Mustergenerator und Ausgabeformat entsprechen der Testbench
+und dem OpenOCD-Skript. Weil das Board keine Netzwerkverbindung hatte, gelangen Bitfile,
+Hardwarebeschreibung und Skript über die serielle Konsole auf das Board (gepackt,
+base64-kodiert, per MD5 geprüft).
+
+\begin{table}[htb]
+  \centering
+  \caption{Ergebnisse des Testers auf den ARM-Kernen}
+  \label{tab:armtests}
+  \begin{tabularx}{\textwidth}{@{}X l@{}}
+    \toprule
+    Test & Ergebnis \\
+    \midrule
+    IDCODE, BYPASS, Flush-Test, \code{FI\_CFG} zurücklesen, DUT\_RESET & \textcolor{ategreen}{bestanden} \\
+    10\,000 Zufallsmuster gegen das Referenzmodell & 0 Abweichungen \\
+    Fehlerkampagne, 64 Zufallsmuster + 2 Zusatzmuster & 96\,\%, 100\,\% der testbaren \\
+    Vergleich mit der Simulation, Startwert 1 / 64 Muster & 100 von 100 identisch \\
+    Vergleich mit der Simulation, Startwert 7 / 256 Muster & 100 von 100 identisch \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Damit liefern drei unabhängige Tester -- die Testbench in der Simulation, das OpenOCD-Skript
+auf dem PC und das Python-Programm auf den ARM-Kernen -- für jeden der 100~Fehler dasselbe
+Ergebnis. Der Bit-Bang aus Python erreicht rund 450~Muster pro Sekunde; eine vollständige
+Kampagne mit 64~Mustern dauert 14\,s. Das ist etwa zehnmal langsamer als der PC mit
+FT4232H, für die Größe dieses Prüflings aber ausreichend. Eine kleine Schiebe-Einheit in der
+programmierbaren Logik, die ganze Datenregister auf einmal schiebt, würde diese Grenze
+aufheben.

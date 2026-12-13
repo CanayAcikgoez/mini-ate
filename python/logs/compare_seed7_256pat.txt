@@ -1,0 +1,1 @@
+COMPARE 100 faults in simulation, 100 on hardware, 100 identical (class and first detecting pattern), 0 different PASS

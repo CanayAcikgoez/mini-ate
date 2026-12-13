@@ -10,7 +10,8 @@ Pins und seine Spezifikation, nicht über seine internen Signale.
 
 Abbildung~\ref{fig:system} zeigt das Zielsystem auf dem PYNQ-Z1-Board. In Phase~2 übernimmt
 zunächst ein PC mit JTAG-Adapter die Rolle des Testers (Kapitel~\ref{chap:hardware},
-Abb.~\ref{fig:hwsetup}); der Prüfling in der programmierbaren Logik ist bereits derselbe wie
+Abb.~\ref{fig:hwsetup}), ab Phase~2c die ARM-Kerne selbst
+(Abschnitt~\ref{sec:hw_arm}); der Prüfling in der programmierbaren Logik ist bereits derselbe wie
 im Zielsystem. Der Xilinx Zynq-7020
 vereint zwei ARM-Cortex-A9-Kerne (\emph{Processing System}, PS) und programmierbare Logik
 (\emph{Programmable Logic}, PL) auf einem Chip \cite{pynq}.
@@ -46,13 +47,13 @@ vereint zwei ARM-Cortex-A9-Kerne (\emph{Processing System}, PS) und programmierb
   \item[Prüfling (PL):] die eigentliche Schaltung, die getestet wird, zusammen mit ihren
         DFT-Strukturen: Scan-Kette, Eingangs- und Ausgangszellen sowie TAP-Controller. Nach
         außen sind nur die vier JTAG-Signale sichtbar.
-  \item[Tester (PS):] im Zielsystem ein Python-Programm auf den ARM-Kernen (Phase~2c). Es erzeugt Testmuster, spielt sie
+  \item[Tester (PS):] ein Python-Programm auf den ARM-Kernen (seit Phase~2c). Es erzeugt Testmuster, spielt sie
         über JTAG ein, liest die Antworten zurück und vergleicht sie mit einem Referenzmodell.
         Die JTAG-Signale erzeugt es zunächst per Bit-Bang über einen AXI-GPIO-Block.
   \item[Referenzmodell:] eine unabhängige Beschreibung des erwarteten Verhaltens, geschrieben
         aus der Spezifikation und nicht aus dem RTL-Code. In der Simulation ist es eine
-        SystemVerilog-Funktion, im Hardwaretest von Phase~2 eine Tcl-Prozedur im
-        OpenOCD-Skript.
+        SystemVerilog-Funktion, im Hardwaretest eine Tcl-Prozedur im
+        OpenOCD-Skript bzw. eine Python-Funktion auf den ARM-Kernen.
 \end{description}
 
 \section{Taktkonzept}
@@ -81,7 +82,7 @@ nicht möglich. Er ist als Erweiterung in einer späteren Phase vorgesehen.
          gegen Referenzmodell auf Hardware, Frequenzgang & \textcolor{ategreen}{abgeschlossen} \\
     2b & Fehlerinjektion über JTAG (\code{FI\_CFG}), Fehlerkampagne auf Hardware,
          Vergleich Fehler für Fehler mit der Simulation & \textcolor{ategreen}{abgeschlossen} \\
-    2c & Tester auf den ARM-Kernen (JTAG über AXI-GPIO), ohne PC & geplant \\
+    2c & Tester in Python auf den ARM-Kernen (JTAG über AXI-GPIO), ohne PC und Adapter & \textcolor{ategreen}{abgeschlossen} \\
     3 & Memory-BIST (March C$-$) für einen Block-RAM, Logic-BIST mit LFSR und MISR & geplant \\
     4 & Testmuster aus einem Open-Source-ATPG-Werkzeug auf Gatterebene,
         Fehlersimulation der Netzliste & geplant \\

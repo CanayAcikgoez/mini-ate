@@ -22,16 +22,23 @@
 .3 logs/\DTcomment{Logs der Simulationsläufe}.
 .2 fpga/.
 .3 rtl/mini\_ate\_z1\_top.sv\DTcomment{Top-Level für den PYNQ-Z1}.
+.3 rtl/mini\_ate\_ps\_top.sv\DTcomment{Top-Level des Overlays (Phase 2c)}.
 .3 constraints/pynq\_z1.xdc\DTcomment{Pins und Zeitvorgaben}.
 .3 build.tcl\DTcomment{Bitfile erzeugen (Non-Project-Modus)}.
 .3 program.tcl\DTcomment{Bitfile laden}.
 .3 bitstream/\DTcomment{fertiges Bitfile, Timing- und Ressourcenbericht}.
+.3 build\_ps.tcl\DTcomment{Overlay mit Zynq PS und AXI-GPIO erzeugen}.
+.3 overlay/\DTcomment{fertiges Overlay (.bit, .hwh) und Berichte}.
 .2 tester/.
 .3 ft4232h.cfg\DTcomment{OpenOCD-Konfiguration für den Adapter}.
 .3 mini\_ate\_tests.tcl\DTcomment{Hardwaretester mit Referenzmodell}.
 .3 run\_board.ps1\DTcomment{Bitfile laden und Tests starten}.
 .3 compare\_faults.ps1\DTcomment{Vergleich Hardware gegen Simulation}.
 .3 logs/\DTcomment{Logs der Messläufe}.
+.2 python/.
+.3 mini\_ate\_pynq.py\DTcomment{Tester auf den ARM-Kernen}.
+.3 push\_serial.ps1\DTcomment{Dateien über die serielle Konsole übertragen}.
+.3 logs/\DTcomment{Logs der Läufe auf dem Board}.
 .2 docs/.
 .3 latex/\DTcomment{diese Dokumentation}.
 }
@@ -105,4 +112,10 @@ MINI_ATE_HW: ALL TESTS PASSED (0 errors)
 
 COMPARE 100 faults in simulation, 100 on hardware, 100 identical
         (class and first detecting pattern), 0 different PASS
+\end{lstlisting}
+
+Auf den ARM-Kernen (PYNQ~3.0, root-Shell auf dem Board, Overlay und Skript in einem Ordner):
+
+\begin{lstlisting}[language={}, numbers=none, caption={Tester auf den ARM-Kernen starten}]
+python3 mini_ate_pynq.py --n-pat 10000 --n-fpat 256 --seed 7
 \end{lstlisting}
