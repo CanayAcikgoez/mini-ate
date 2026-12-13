@@ -1,0 +1,59 @@
+\chapter{Projektstruktur}
+\label{chap:struktur}
+
+\renewcommand*\DTstyle{\ttfamily\small}
+\renewcommand*\DTstylecomment{\rmfamily\footnotesize\itshape}
+\noindent\begin{minipage}{0.95\linewidth}
+\dirtree{%
+.1 mini-ate/.
+.2 rtl/.
+.3 dut/.
+.4 fi\_pkg.sv\DTcomment{Fehlerinjektion (nur Simulation)}.
+.4 mac8\_core.sv\DTcomment{MAC-Einheit, Kombinatorik}.
+.4 mac8\_scan.sv\DTcomment{Zustandsregister mit Scan}.
+.3 jtag/.
+.4 jtag\_tap.sv\DTcomment{TAP-Controller, Instruktionsregister}.
+.3 top/.
+.4 ate\_dut\_top.sv\DTcomment{Top-Level: TAP, Datenregister, Prüfling}.
+.2 tb/.
+.3 tb\_ate\_top.sv\DTcomment{Testbench: JTAG-Master, Referenzmodell, Tests}.
+.2 sim/.
+.3 run\_xsim.ps1\DTcomment{Simulation mit Vivado XSim}.
+.3 logs/\DTcomment{Logs der Simulationsläufe}.
+.2 docs/.
+.3 latex/\DTcomment{diese Dokumentation}.
+.2 python/\DTcomment{Tester für den PYNQ (Phase 2)}.
+.2 fpga/\DTcomment{Vivado-Projekt und Constraints (Phase 2)}.
+}
+\end{minipage}
+
+\chapter{Simulation ausführen}
+
+Voraussetzung ist Vivado (getestet mit Version 2026.1) unter Windows. Aus dem Ordner
+\code{sim/}:
+
+\begin{lstlisting}[language={}, numbers=none, caption={Simulation starten}]
+.\run_xsim.ps1
+.\run_xsim.ps1 -PlusArgs "N_FPAT=128","SEED=7"
+\end{lstlisting}
+
+Die Ausgabe enthält eine Zeile pro Test (\code{RESULT}), die Abdeckungskurve
+(\code{CURVE}) und im vollständigen Log eine Zeile pro Fehler (\code{FAULT}) mit Fehlerort,
+Bit, Fehlerart, Ergebnis und Index des ersten erkennenden Musters.
+
+\begin{lstlisting}[language={}, numbers=none, caption={Ausgabe des Simulationslaufs (Phase 1)}]
+RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
+RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
+RESULT T3 chain flush, length 85: PASS
+RESULT T4 200 random scan patterns vs reference model: 0 mismatches PASS
+RESULT T5 fault campaign: 100 stuck-at faults, 96 detected with 64 random
+       patterns -> coverage 96.0 %
+RESULT T5 + 2 deterministic top-up patterns: 2 more detected -> 98.0 % of
+       all, 100.0 % of 98 testable (2 redundant)
+CURVE 1 patterns: 20.0 %
+CURVE 8 patterns: 67.0 %
+CURVE 16 patterns: 95.0 %
+CURVE 64 patterns: 96.0 %
+RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
+TB_ATE_TOP: ALL TESTS PASSED (0 errors)
+\end{lstlisting}

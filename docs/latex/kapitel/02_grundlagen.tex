@@ -1,0 +1,229 @@
+\chapter{Grundlagen}
+\label{chap:grundlagen}
+
+Dieses Kapitel stellt die Konzepte vor, auf denen \projekt{} aufbaut. Es beginnt mit der
+Frage, welche physikalischen Defekte ein Test überhaupt finden soll und wie man sie als
+logische Fehler modelliert. Danach folgen die beiden zentralen DFT-Strukturen, Scan-Ketten und
+der JTAG-Testzugang, und schließlich die Frage, wie gut ein Satz von Testmustern ist.
+
+\section{Defekte, Fehler und das Stuck-at-Modell}
+
+Bei der Fertigung entstehen unvermeidlich Defekte: Partikel verursachen Kurzschlüsse zwischen
+Leiterbahnen, Vias öffnen sich, Transistoren schalten zu langsam. Ein Test kann solche
+Defekte nicht direkt sehen, sondern nur ihre Auswirkung auf das logische Verhalten der
+Schaltung. Deshalb arbeitet man mit \emph{Fehlermodellen}, die physikalische Defekte auf
+einfache logische Abweichungen abbilden \cite{bushnell}.
+
+Das wichtigste und älteste Modell ist das \emph{Stuck-at-Modell}. Es nimmt an, dass ein
+einzelnes Signal fest auf logisch 0 (\emph{stuck-at-0}, sa0) oder logisch 1
+(\emph{stuck-at-1}, sa1) hängt, unabhängig davon, was die treibende Logik eigentlich
+ausgibt. Jedes Signal einer Schaltung ergibt damit zwei mögliche Fehler. Obwohl das Modell
+einfach ist, deckt ein Testmustersatz mit hoher Stuck-at-Abdeckung erfahrungsgemäß auch einen
+Großteil realer Defekte ab \cite{wang}.
+
+Damit ein Fehler erkannt wird, müssen zwei Bedingungen erfüllt sein:
+\begin{description}
+  \item[Aktivierung (Steuerbarkeit):] Das betroffene Signal muss im fehlerfreien Fall den
+        entgegengesetzten Wert annehmen, bei einem sa0 also eine 1 führen.
+  \item[Propagierung (Beobachtbarkeit):] Die Abweichung muss sich bis zu einem Punkt
+        fortpflanzen, den der Tester beobachten kann, etwa einen Ausgang oder ein Flipflop.
+\end{description}
+Fehler, für die es überhaupt kein Testmuster gibt, das beide Bedingungen erfüllt, heißen
+\emph{redundant} oder \emph{untestbar}. Sie entstehen typischerweise durch Logik, die keinen
+Einfluss auf das Verhalten hat.
+
+\section{Scan-Design}
+
+Für rein kombinatorische Logik genügt es, Eingangswerte anzulegen und die Ausgänge zu
+vergleichen. Sobald eine Schaltung jedoch Zustandsspeicher besitzt, wird der Test schwierig:
+Um einen bestimmten inneren Zustand zu erreichen, wäre unter Umständen eine lange Folge von
+Eingaben nötig, und ein Fehler wird vielleicht erst viele Takte später sichtbar.
+
+Das \emph{Scan-Design} löst dieses Problem, indem jedes Flipflop um einen Multiplexer erweitert
+wird (Abb.~\ref{fig:scanzelle}). Ein gemeinsames Steuersignal \emph{Scan Enable} (SE)
+schaltet zwischen zwei Betriebsarten um:
+\begin{itemize}
+  \item \textbf{SE = 0, Funktionsbetrieb:} Das Flipflop übernimmt wie gewohnt den Wert der
+        kombinatorischen Logik.
+  \item \textbf{SE = 1, Schiebebetrieb:} Das Flipflop übernimmt den Wert seines Vorgängers.
+        Alle Flipflops bilden zusammen ein langes Schieberegister, die \emph{Scan-Kette}.
+\end{itemize}
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}[>=Stealth, font=\small,
+      blk/.style={draw, thick, minimum width=1.4cm, minimum height=1.6cm, fill=white}]
+    \node[trapezium, draw, thick, shape border rotate=270, minimum height=0.9cm,
+          trapezium stretches=true, minimum width=1.6cm, fill=ateblue!10] (mux) at (0,0) {};
+    \node[font=\scriptsize] at ($(mux.center)+(0,0.35)$) {0};
+    \node[font=\scriptsize] at ($(mux.center)+(0,-0.35)$) {1};
+    \node[blk, right=1.4cm of mux] (ff) {D\quad Q};
+    \draw[thick] ($(ff.south west)+(0.45,0)$) -- ($(ff.south west)+(0.7,0.25)$) -- ($(ff.south west)+(0.95,0)$);
+    \draw[->, thick] (mux.east) -- (ff.west);
+    \draw[<-, thick] ($(mux.west)+(0,0.35)$) -- ++(-1.6,0) node[left] {D (Logik)};
+    \draw[<-, thick] ($(mux.west)+(0,-0.35)$) -- ++(-1.6,0) node[left] {SI (Vorgänger)};
+    \draw[<-, thick] (mux.south) -- ++(0,-0.8) node[below] {SE};
+    \draw[->, thick] (ff.east) -- ++(1.4,0) node[right] {Q / SO};
+    \draw[<-, thick] (ff.south) -- ++(0,-0.8) node[below] {CLK};
+  \end{tikzpicture}
+  \caption{Mux-D-Scanzelle: Flipflop mit vorgeschaltetem Scan-Multiplexer}
+  \label{fig:scanzelle}
+\end{figure}
+
+Ein Scan-Test läuft dann immer nach demselben Schema ab:
+\begin{enumerate}
+  \item \textbf{Shift:} Mit SE = 1 wird ein gewünschter Zustand in alle Flipflops geschoben.
+  \item \textbf{Capture:} Mit SE = 0 folgt genau ein Funktionstakt. Jedes Flipflop speichert
+        das Ergebnis der Logik, die vor ihm liegt.
+  \item \textbf{Shift:} Mit SE = 1 wird das Ergebnis herausgeschoben und mit dem erwarteten
+        Wert verglichen. Gleichzeitig wird bereits das nächste Muster hineingeschoben.
+\end{enumerate}
+Damit reduziert sich der Test einer sequentiellen Schaltung auf den Test ihrer
+kombinatorischen Logik: Jedes Flipflop ist zugleich steuerbarer Eingang und beobachtbarer
+Ausgang. In der Industrie fügen Werkzeuge wie Synopsys DFT Compiler die Scan-Multiplexer
+automatisch in die Netzliste ein. In \projekt{} geschieht das bewusst sichtbar auf RTL-Ebene
+(Abschnitt~\ref{sec:impl_scan}).
+
+\section{Der JTAG-Standard IEEE 1149.1}
+\label{sec:jtag}
+
+Ursprünglich wurde IEEE~1149.1, nach der \emph{Joint Test Action Group} meist JTAG genannt,
+für den Test von Lötverbindungen auf Leiterplatten entwickelt (\emph{Boundary Scan})
+\cite{ieee1149}. Heute ist JTAG der Standardzugang zu fast jedem Chip: für Tests, für das
+Debugging von Prozessoren und für das Programmieren von FPGAs.
+
+Die Schnittstelle besteht aus vier Pflichtsignalen:
+\begin{description}
+  \item[TCK] Testtakt. Alle Testlogik arbeitet mit diesem Takt.
+  \item[TMS] Test Mode Select. Steuert die Zustandsmaschine des Test Access Ports.
+  \item[TDI] Test Data In. Serielle Daten in den Chip, übernommen mit steigender TCK-Flanke.
+  \item[TDO] Test Data Out. Serielle Daten aus dem Chip, ändert sich mit fallender Flanke.
+\end{description}
+Optional kommt ein asynchroner Reset TRST hinzu.
+
+\subsection{Der TAP-Controller}
+
+Herzstück ist der \emph{Test Access Port} (TAP) mit einer Zustandsmaschine aus 16 Zuständen
+(Abb.~\ref{fig:tapfsm}). Sie wird allein über TMS gesteuert und hat zwei symmetrische Zweige:
+einen für das \emph{Instruktionsregister} (IR) und einen für die \emph{Datenregister} (DR).
+Die Instruktion legt fest, welches Datenregister zwischen TDI und TDO geschaltet ist.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}[>=Stealth, font=\scriptsize, node distance=0.55cm,
+      st/.style={draw, rounded corners=2pt, thick, minimum width=2.3cm, minimum height=0.55cm,
+                 fill=ateblue!8, align=center},
+      dr/.style={st, fill=ategreen!10},
+      ir/.style={st, fill=ateorange!12},
+      lbl/.style={font=\tiny, inner sep=1pt}]
+    % linke Spalte
+    \node[st] (tlr) at (0,0)    {Test-Logic-Reset};
+    \node[st] (rti) at (0,-1.4) {Run-Test/Idle};
+    % DR-Spalte
+    \node[dr] (sdr) at (3.4,-1.4) {Select-DR-Scan};
+    \node[dr] (cdr) at (3.4,-2.6) {Capture-DR};
+    \node[dr] (shdr) at (3.4,-3.6) {Shift-DR};
+    \node[dr] (e1dr) at (3.4,-4.6) {Exit1-DR};
+    \node[dr] (pdr) at (3.4,-5.6) {Pause-DR};
+    \node[dr] (e2dr) at (3.4,-6.6) {Exit2-DR};
+    \node[dr] (udr) at (3.4,-7.6) {Update-DR};
+    % IR-Spalte
+    \node[ir] (sir) at (6.8,-1.4) {Select-IR-Scan};
+    \node[ir] (cir) at (6.8,-2.6) {Capture-IR};
+    \node[ir] (shir) at (6.8,-3.6) {Shift-IR};
+    \node[ir] (e1ir) at (6.8,-4.6) {Exit1-IR};
+    \node[ir] (pir) at (6.8,-5.6) {Pause-IR};
+    \node[ir] (e2ir) at (6.8,-6.6) {Exit2-IR};
+    \node[ir] (uir) at (6.8,-7.6) {Update-IR};
+
+    % TLR / RTI
+    \path (tlr) edge[->, loop left, looseness=6] node[lbl, left] {1} (tlr);
+    \draw[->] (tlr) -- node[lbl, left] {0} (rti);
+    \path (rti) edge[->, loop left, looseness=6] node[lbl, left] {0} (rti);
+    \draw[->] (rti) -- node[lbl, above] {1} (sdr);
+    % DR-Zweig
+    \draw[->] (sdr) -- node[lbl, above] {1} (sir);
+    \draw[->] (sdr) -- node[lbl, right] {0} (cdr);
+    \draw[->] (cdr) -- node[lbl, right] {0} (shdr);
+    \draw[->] (shdr) -- node[lbl, right] {1} (e1dr);
+    \path (shdr) edge[->, loop right, looseness=5] node[lbl, right] {0} (shdr);
+    \draw[->] (e1dr) -- node[lbl, right] {0} (pdr);
+    \draw[->] (pdr) -- node[lbl, right] {1} (e2dr);
+    \path (pdr) edge[->, loop right, looseness=5] node[lbl, right] {0} (pdr);
+    \draw[->] (e2dr) -- node[lbl, right] {1} (udr);
+    \draw[->] (e2dr.west) -- ++(-0.4,0) |- node[lbl, pos=0.25, left] {0} (shdr.west);
+    \draw[->] (e1dr.west) -- ++(-0.75,0) |- node[lbl, pos=0.25, left] {1} (udr.west);
+    \draw[->] (cdr.west) -- ++(-1.1,0) |- node[lbl, pos=0.25, left] {1} (e1dr.west);
+    \draw[->] (udr.south) -- ++(0,-0.4) -| node[lbl, pos=0.25, below] {0} (rti.south);
+    \draw[->] (udr.east) -- ++(0.9,0) |- node[lbl, pos=0.25, right] {1} (sdr.east);
+    % IR-Zweig
+    \draw[->] (sir.north) -- ++(0,0.6) -| node[lbl, pos=0.25, above] {1} (tlr.north);
+    \draw[->] (sir) -- node[lbl, right] {0} (cir);
+    \draw[->] (cir) -- node[lbl, right] {0} (shir);
+    \draw[->] (shir) -- node[lbl, right] {1} (e1ir);
+    \path (shir) edge[->, loop right, looseness=5] node[lbl, right] {0} (shir);
+    \draw[->] (e1ir) -- node[lbl, right] {0} (pir);
+    \draw[->] (pir) -- node[lbl, right] {1} (e2ir);
+    \path (pir) edge[->, loop right, looseness=5] node[lbl, right] {0} (pir);
+    \draw[->] (e2ir) -- node[lbl, right] {1} (uir);
+    \draw[->] (e2ir.east) -- ++(0.75,0) |- node[lbl, pos=0.25, right] {0} (shir.east);
+    \draw[->] (e1ir.east) -- ++(1.1,0) |- node[lbl, pos=0.25, right] {1} (uir.east);
+    \draw[->] (cir.east) -- ++(1.45,0) |- node[lbl, pos=0.25, right] {1} (e1ir.east);
+  \end{tikzpicture}
+  \caption{Zustandsmaschine des TAP-Controllers nach IEEE~1149.1 (Kantenbeschriftung: TMS)}
+  \label{fig:tapfsm}
+\end{figure}
+
+Drei Eigenschaften machen die Zustandsmaschine besonders robust:
+\begin{itemize}
+  \item Aus jedem Zustand führen spätestens fünf Takte mit TMS = 1 in
+        \emph{Test-Logic-Reset}. Ein Tester kann den TAP also immer in einen definierten
+        Zustand bringen, ohne den aktuellen zu kennen.
+  \item In \emph{Capture} wird ein Register parallel geladen, in \emph{Shift} seriell
+        verschoben und in \emph{Update} das Ergebnis übernommen. Dieses Dreierschema
+        entspricht genau dem Ablauf eines Scan-Tests.
+  \item Nach dem Reset ist die Instruktion \code{IDCODE} aktiv. Ein Tester kann damit sofort
+        die 32-Bit-Kennung des Chips lesen und prüfen, ob er überhaupt mit dem richtigen
+        Baustein spricht.
+\end{itemize}
+
+\subsection{Pflichtregister und eigene Instruktionen}
+
+Der Standard schreibt mindestens zwei Datenregister vor: das 1-Bit-\emph{Bypass}-Register,
+das einen Chip in einer Kette von mehreren JTAG-Bausteinen um nur einen Takt verzögert, und
+das Boundary-Scan-Register. Optional ist das 32-Bit-IDCODE-Register mit Versions-, Teile- und
+Herstellernummer. Darüber hinaus darf jeder Hersteller eigene Instruktionen definieren. Genau
+davon macht \projekt{} Gebrauch, um die interne Scan-Kette über JTAG zugänglich zu machen
+(Abschnitt~\ref{sec:impl_chain}).
+
+\section{Testmuster und Fehlerabdeckung}
+
+Wie gut ein Satz von Testmustern ist, beschreibt die \emph{Fehlerabdeckung}
+(\emph{Fault Coverage}):
+\begin{equation}
+  \text{FC} = \frac{\text{Anzahl erkannter Fehler}}{\text{Anzahl aller modellierten Fehler}}
+\end{equation}
+Weil redundante Fehler prinzipiell nicht erkannt werden können, wird oft zusätzlich die
+\emph{Testabdeckung} angegeben, die nur testbare Fehler im Nenner zählt. In der Industrie
+werden für Stuck-at-Fehler Werte deutlich über 99\,\% angestrebt.
+
+Testmuster entstehen auf zwei Wegen:
+\begin{description}
+  \item[Zufallsmuster] sind billig zu erzeugen, etwa mit einem linear rückgekoppelten
+        Schieberegister (LFSR), und finden die meisten Fehler schnell. Einige Fehler sind
+        jedoch \emph{zufallsresistent}: Sie werden nur durch sehr spezielle Eingangswerte
+        aktiviert, etwa ein breiter Vergleich auf null.
+  \item[Deterministische Muster] berechnet ein ATPG-Werkzeug (\emph{Automatic Test Pattern
+        Generation}) gezielt für einzelne Fehler. In der Praxis kombiniert man beide Ansätze:
+        Zufallsmuster für die Masse, ATPG für den Rest.
+\end{description}
+Genau dieser Zusammenhang lässt sich mit \projekt{} messen (Abschnitt~\ref{sec:fehlerkampagne}).
+
+\section{Eingebaute Selbsttests (BIST)}
+
+Bei \emph{Built-In Self-Test} erzeugt der Chip seine Testmuster selbst und wertet die
+Antworten selbst aus. Für Speicher (\emph{Memory BIST}) laufen festgelegte Algorithmen wie
+March~C$-$ über alle Adressen; für Logik (\emph{Logic BIST}) erzeugt ein LFSR Zufallsmuster,
+und ein \emph{Multiple Input Signature Register} (MISR) verdichtet die Antworten zu einer
+Signatur, die am Ende mit einem Sollwert verglichen wird \cite{wang}. BIST ist Bestandteil der
+späteren Projektphasen (Kapitel~\ref{chap:ausblick}).

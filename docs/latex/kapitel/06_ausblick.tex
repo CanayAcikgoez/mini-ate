@@ -1,0 +1,34 @@
+\chapter{Fazit und Ausblick}
+\label{chap:ausblick}
+
+\section{Fazit Phase 1}
+
+In Phase~1 ist der vollständige Testzugang für einen eigenen Prüfling entstanden: eine
+MAC-Einheit mit Scan-Kette, ein TAP-Controller nach IEEE~1149.1 und eine Testkette aus
+85~Bit, die ausschließlich über vier JTAG-Signale gesteuert wird. Eine selbstprüfende
+Testbench mit unabhängigem Referenzmodell bestätigt die Funktion. Die Fehlerkampagne zeigt
+die zentralen Effekte des Testens in einem überschaubaren Rahmen: 96\,\% Abdeckung mit
+64~Zufallsmustern, 100\,\% der testbaren Fehler mit zwei zusätzlichen deterministischen
+Mustern und zwei redundante, grundsätzlich untestbare Fehler.
+
+\section{Nächste Schritte}
+
+\begin{description}
+  \item[Phase 2 -- Hardware:] Der Prüfling wird für den Zynq-7020 synthetisiert. Ein AXI-GPIO-
+        Block verbindet die JTAG-Signale mit den ARM-Kernen, auf denen ein Python-Tester läuft.
+        Er erzeugt dieselben Muster wie die Testbench und vergleicht mit einem Referenzmodell in
+        Python. Für den Fehlereinbau auf Hardware erhält der Prüfling ein
+        Konfigurationsregister, das einzelne Fehler über eine eigene JTAG-Instruktion
+        aktiviert. Ziel ist dieselbe Abdeckungskurve, diesmal gemessen statt simuliert.
+  \item[Phase 3 -- BIST:] Ein Memory-BIST mit dem March-C$-$-Algorithmus prüft einen Block-RAM;
+        ein Logic-BIST mit LFSR und MISR prüft die MAC-Einheit ohne externen Tester. Beide
+        werden über eigene JTAG-Instruktionen gestartet und ausgelesen.
+  \item[Phase 4 -- ATPG auf Gatterebene:] Die synthetisierte Netzliste wird mit einem
+        Open-Source-Werkzeug auf Stuck-at-Fehler untersucht. Die erzeugten Muster laufen über
+        dieselbe JTAG-Kette auf der Hardware.
+  \item[Phase 5 -- UVM:] Eine UVM-Umgebung mit Agent für die JTAG-Schnittstelle, Scoreboard und
+        Coverage-Modell ersetzt die bisherige Task-basierte Testbench.
+  \item[Phase 6 -- LLM-Anbindung:] Ein Server nach dem Model Context Protocol stellt Build,
+        Programmierung, Testlauf und Report-Auswertung als Werkzeuge bereit. Ein Sprachmodell kann
+        damit Testläufe anstoßen, Ergebnisse zusammenfassen und Auffälligkeiten erklären.
+\end{description}

@@ -1,0 +1,206 @@
+\chapter{Implementierung (Phase 1)}
+\label{chap:implementierung}
+
+Phase~1 umfasst die gesamte Hardware des Prüflings: die MAC-Einheit als eigentliche
+Funktionslogik, die Scan-Kette, den TAP-Controller und den Top-Level, der alles zu einer
+Testkette verbindet. Alle Module sind in SystemVerilog geschrieben und liegen im Ordner
+\code{rtl/} (Anhang~\ref{chap:struktur}).
+
+\section{Der Prüfling: eine 8\texorpdfstring{$\times$}{x}8-Bit-MAC-Einheit}
+\label{sec:impl_dut}
+
+Als Prüfling dient eine \emph{Multiply-Accumulate}-Einheit (MAC), wie sie in jedem
+Signalprozessor und jedem KI-Beschleuniger vorkommt. Sie multipliziert zwei 8-Bit-Operanden
+und addiert das Produkt auf einen 20-Bit-Akkumulator. Die Wahl fiel aus drei Gründen auf
+eine MAC-Einheit:
+\begin{itemize}
+  \item Der Multiplizierer enthält viel kombinatorische Logik und damit viele
+        interessante Fehlerorte.
+  \item Der breite Akkumulator erzeugt typische \emph{zufallsresistente} Fehler, etwa beim
+        Null-Flag oder beim Übertrag.
+  \item Das Verhalten ist so einfach, dass sich ein unabhängiges Referenzmodell in wenigen
+        Zeilen schreiben lässt.
+\end{itemize}
+
+\begin{table}[htb]
+  \centering
+  \caption{Schnittstelle und Zustand der MAC-Einheit}
+  \label{tab:dut}
+  \begin{tabularx}{\textwidth}{@{}l l c X@{}}
+    \toprule
+    Gruppe & Signal & Breite & Bedeutung \\
+    \midrule
+    \multirow{4}{*}{Eingänge (PI)} & \code{a}, \code{b} & 8 + 8 & Operanden \\
+      & \code{op} & 2 & 00 halten, 01 MAC (\code{acc += a*b}), 10 laden, 11 löschen \\
+      & \code{en} & 1 & 0: Zustand halten, unabhängig von \code{op} \\
+      & \multicolumn{3}{l}{\textit{zusammen 19 Bit}} \\
+    \midrule
+    \multirow{4}{*}{Zustand} & \code{acc} & 20 & Akkumulator \\
+      & \code{cnt} & 8 & Anzahl Operationen seit Laden/Löschen \\
+      & \code{ovf} & 1 & Überlauf des Akkumulators (bleibt gesetzt) \\
+      & \multicolumn{3}{l}{\textit{zusammen 29 Bit}} \\
+    \midrule
+    \multirow{4}{*}{Ausgänge (PO)} & \code{acc} & 20 & aktueller Akkumulator \\
+      & \code{prod} & 16 & Produkt \code{a*b}, kombinatorisch \\
+      & \code{acc\_zero} & 1 & Akkumulator ist null \\
+      & \multicolumn{3}{l}{\textit{zusammen 37 Bit}} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Das Produkt \code{prod} wird zusätzlich direkt als Ausgang geführt. So ist der Multiplizierer
+nicht nur über den Akkumulator, sondern unmittelbar beobachtbar. Das erhöht die
+Fehlerabdeckung und ist ein einfaches Beispiel für einen \emph{Testpunkt}, also eine bewusst
+eingefügte zusätzliche Beobachtungsstelle.
+
+Die Funktionslogik steckt in \code{mac8\_core.sv}. Das Modul enthält ausschließlich
+Kombinatorik: Aus Eingängen und aktuellem Zustand berechnet es den Folgezustand und die
+Ausgänge. Das Zustandsregister liegt bewusst in einem eigenen Modul, damit die Scan-Struktur
+sichtbar bleibt.
+
+\section{Scan-Kette auf RTL-Ebene}
+\label{sec:impl_scan}
+
+Das Modul \code{mac8\_scan.sv} fasst alle 29 Zustandsbits zu einem Vektor zusammen und
+versieht jedes Bit mit einem Scan-Multiplexer (Listing~\ref{lst:scan}). Mit
+\code{se = 1} verhält sich das Register als Schieberegister, mit \code{se = 0} übernimmt es
+den Folgezustand. Ein zusätzliches Taktfreigabesignal \code{ce} sorgt dafür, dass sich der
+Zustand nur in den Takten ändert, die der Tester ausdrücklich vorsieht.
+
+\begin{lstlisting}[caption={Zustandsregister mit Scan-Multiplexer (Auszug aus \code{mac8\_scan.sv})},
+                   label={lst:scan}]
+always_ff @(posedge clk or negedge rst_n) begin
+  if (!rst_n)      state_q <= '0;
+  else if (ce) begin
+    if (se)        state_q <= {state_q[ST_W-2:0], si};  // shift
+    else           state_q <= state_d;                  // capture
+  end
+end
+
+assign so = state_q[ST_W-1];
+\end{lstlisting}
+
+Funktional ist das genau die Struktur, die ein Scan-Insertion-Werkzeug in eine Netzliste
+einbauen würde. Der Unterschied liegt nur in der Ebene: Hier ist sie im Quelltext sichtbar
+und kann gelesen, simuliert und erklärt werden.
+
+\section{TAP-Controller}
+
+Der TAP-Controller in \code{jtag\_tap.sv} setzt die 16 Zustände aus
+Abb.~\ref{fig:tapfsm} als Zustandsmaschine mit TCK als Takt um. Zusätzlich enthält er das
+4-Bit-Instruktionsregister:
+\begin{itemize}
+  \item In \emph{Capture-IR} wird das Muster \code{0101} geladen. Die beiden niedrigsten Bits
+        \code{01} schreibt der Standard vor; ein Tester kann daran erkennen, ob die
+        IR-Kette intakt ist.
+  \item In \emph{Shift-IR} wird das Register mit dem niedrigsten Bit zuerst verschoben.
+  \item In \emph{Update-IR} wird die neue Instruktion übernommen, in
+        \emph{Test-Logic-Reset} wird \code{IDCODE} geladen.
+\end{itemize}
+TDO wird nach dem Standard mit der fallenden TCK-Flanke ausgegeben. Damit hat der Tester eine
+halbe Taktperiode Zeit, den Wert vor der nächsten steigenden Flanke sicher abzutasten.
+
+\section{Testkette und Instruktionen}
+\label{sec:impl_chain}
+
+Der Top-Level \code{ate\_dut\_top.sv} verbindet TAP, Datenregister und Prüfling. Nach außen
+führt er nur die JTAG-Signale. Tabelle~\ref{tab:instr} zeigt die implementierten
+Instruktionen.
+
+\begin{table}[htb]
+  \centering
+  \caption{Implementierte JTAG-Instruktionen}
+  \label{tab:instr}
+  \begin{tabular}{@{}l l c l@{}}
+    \toprule
+    Code & Name & DR-Länge & Funktion \\
+    \midrule
+    \code{0001} & IDCODE    & 32 & Kennung \code{0x1A7E0001}, aktiv nach Reset \\
+    \code{0010} & SCAN      & 85 & Testkette: PI-Zellen, Scan-Kette, PO-Zellen \\
+    \code{0011} & DUT\_RESET & 1 & hält das Zustandsregister im Reset \\
+    \code{1111} & BYPASS    & 1  & Pflicht-Bypassregister \\
+    sonst       & --        & 1  & wie BYPASS \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Instruktion \code{SCAN} schaltet die in Abb.~\ref{fig:chain} gezeigte Testkette aus
+85~Bit zwischen TDI und TDO. Sie besteht aus drei Abschnitten:
+\begin{enumerate}
+  \item \textbf{19 PI-Zellen}, die die Eingänge der MAC-Einheit treiben,
+  \item \textbf{29 Scan-Zellen} des Zustandsregisters,
+  \item \textbf{37 PO-Zellen}, die in \emph{Capture-DR} die Ausgänge der MAC-Einheit
+        übernehmen.
+\end{enumerate}
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}[>=Stealth, font=\small,
+      seg/.style={draw, thick, minimum height=0.9cm, align=center}]
+    \node (tdi) at (0,0) {TDI};
+    \node[seg, fill=ateblue!12, minimum width=2.4cm, right=0.6cm of tdi] (pi) {PI-Zellen\\{\scriptsize 19 Bit}};
+    \node[seg, fill=ateorange!18, minimum width=3.4cm, right=0.6cm of pi] (st) {Zustand (Scan)\\{\scriptsize 29 Bit}};
+    \node[seg, fill=ategreen!12, minimum width=3.6cm, right=0.6cm of st] (po) {PO-Zellen\\{\scriptsize 37 Bit}};
+    \node[right=0.6cm of po] (tdo) {TDO};
+    \draw[->, thick] (tdi) -- (pi);
+    \draw[->, thick] (pi) -- (st);
+    \draw[->, thick] (st) -- (po);
+    \draw[->, thick] (po) -- (tdo);
+    \node[draw, thick, rounded corners, fill=white, below=1.0cm of st, minimum width=4.2cm,
+          minimum height=0.9cm, align=center] (core) {\code{mac8\_core}\\{\scriptsize Kombinatorik}};
+    \draw[->, thick, dashed] (pi.south) |- node[pos=0.25, left, font=\scriptsize] {a, b, op, en} (core.west);
+    \draw[->, thick, dashed] (st.south) -- node[right, font=\scriptsize] {Zustand} (core.north);
+    \draw[->, thick, dashed] (core.east) -| node[pos=0.75, right, font=\scriptsize] {Ausgänge (Capture)} (po.south);
+  \end{tikzpicture}
+  \caption{Aufbau der 85-Bit-Testkette bei Instruktion SCAN}
+  \label{fig:chain}
+\end{figure}
+
+Ein Testmuster läuft damit wie folgt ab:
+\begin{description}
+  \item[Shift-DR:] Alle 85 Bit werden geschoben. Die PI-Zellen erhalten die Eingangswerte, das
+        Zustandsregister den gewünschten Zustand. Die MAC-Einheit arbeitet dabei als
+        Schieberegister; ihre Ausgänge werden ignoriert.
+  \item[Capture-DR:] Genau ein Funktionstakt. Das Zustandsregister übernimmt den Folgezustand,
+        die PO-Zellen übernehmen die Ausgänge. Die PI-Zellen behalten ihren Wert.
+  \item[Shift-DR:] Die Antwort wird herausgeschoben, während gleichzeitig das nächste Muster
+        hineingeschoben wird.
+\end{description}
+Die PI-Zellen ändern ihren Wert während des Schiebens. Das ist unkritisch, weil das
+Zustandsregister in dieser Zeit nur schiebt und die PO-Zellen die Ausgänge nur in
+\emph{Capture-DR} übernehmen. Eine zusätzliche Update-Stufe, wie sie der Standard für echte
+Boundary-Scan-Zellen vorsieht, ist deshalb nicht nötig.
+
+\section{Fehlerinjektion für die Simulation}
+\label{sec:impl_fi}
+
+Um die Qualität von Testmustern zu messen, müssen sich Fehler gezielt einbauen lassen. Dazu
+führt \code{mac8\_core.sv} fünf Signalgruppen über eine Funktion aus dem Paket
+\code{fi\_pkg} (Tabelle~\ref{tab:fisites}). Der Tester wählt genau einen Fehler aus,
+bestehend aus Signalgruppe, Bit und festem Wert (0 oder 1). Ohne ausgewählten Fehler reicht die
+Funktion ihr Eingangssignal unverändert durch.
+
+\begin{table}[htb]
+  \centering
+  \caption{Fehlerorte der Fehlerkampagne (je Bit ein sa0- und ein sa1-Fehler)}
+  \label{tab:fisites}
+  \begin{tabular}{@{}l c l c@{}}
+    \toprule
+    Fehlerort & Breite & Signal & Fehler \\
+    \midrule
+    \code{FI\_PROD}   & 16 & Produkt \code{a*b}                     & 32 \\
+    \code{FI\_SUM}    & 21 & Summe \code{acc + prod} mit Übertrag    & 42 \\
+    \code{FI\_CNTINC} & 8  & Zählerinkrement \code{cnt + 1}         & 16 \\
+    \code{FI\_OPDEC}  & 4  & One-Hot-Dekodierung von \code{op}       & 8 \\
+    \code{FI\_ZERO}   & 1  & Null-Flag                                & 2 \\
+    \midrule
+    \multicolumn{3}{@{}l}{Summe} & 100 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Fehlerinjektion ist nur in der Simulation vorhanden. Wird das Design mit dem Makro
+\code{SYNTHESIS} übersetzt, verbindet \code{mac8\_core.sv} die Signale direkt, und auf dem
+FPGA entsteht keine zusätzliche Logik. Für den späteren Hardwaretest (Phase~2) wird der
+Fehlereinbau stattdessen über ein Konfigurationsregister umgesetzt, und in Phase~4 ersetzt eine
+echte Fehlersimulation auf Gatterebene diese vereinfachte Variante.

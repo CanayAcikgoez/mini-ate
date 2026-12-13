@@ -1,0 +1,163 @@
+% =============================================================================
+%  Mini-ATE -- Projektdokumentation
+%  Layout nach dem Vorbild der Bachelorarbeit (KOMA scrbook, Latin Modern,
+%  große Kapitelnummer mit Linie, Kopfzeile rechts, Seitenzahl unten rechts).
+%  Übersetzen:  pdflatex main  (2x, für Verzeichnisse)   oder   latexmk -pdf main
+% =============================================================================
+\documentclass[
+  a4paper, 11pt, oneside, openany,
+  parskip=half, headings=big,
+  listof=totoc, bibliography=totoc, numbers=noendperiod, headheight=36pt,
+  ngerman
+]{scrbook}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[autostyle]{csquotes}
+\usepackage{xcolor}
+\usepackage{textcomp,units}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs,longtable,tabularx,multirow}
+\usepackage{enumitem}
+\usepackage{dirtree}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,shapes.geometric,automata}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\emergencystretch=2em
+\KOMAoptions{headheight=36pt}
+
+% Mehr Platz zwischen Tabelle und Untertitel, deutsche Kurzbezeichnungen
+\usepackage{caption}
+\captionsetup[table]{skip=10pt}
+\captionsetup[figure]{name=Abb.}
+\captionsetup[table]{name=Tab.}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{Listingverzeichnis}
+
+% Kapitelzahl sehr groß, "Kapitel N" mit Linie (wie Bachelorarbeit)
+\makeatletter
+\renewcommand*{\chapterformat}{%
+\begingroup
+\setlength{\unitlength}{1mm}%
+\begin{picture}(10,10)(0,5)
+\setlength{\fboxsep}{0pt}
+\put(10,15){\line(1,0){\dimexpr\textwidth-20\unitlength\relax\@gobble}}%
+\put(0,0){\makebox(10,20)[r]{%
+\fontsize{28\unitlength}{28\unitlength}\selectfont\thechapter
+\kern-.05em}}%
+\put(10,15){\makebox(\dimexpr\textwidth-20\unitlength\relax\@gobble,\ht\strutbox\@gobble)[l]{%
+\ \normalsize\color{black}\chapapp~\thechapter\autodot}}%
+\end{picture} %
+\endgroup
+}
+\makeatother
+
+\usepackage[automark]{scrlayer-scrpage}
+\clearpairofpagestyles
+\ohead{\\\headmark}
+\ofoot[\pagemark]{\pagemark}
+\addtokomafont{pageheadfoot}{\normalfont\itshape}
+\addtokomafont{pagenumber}{\normalfont\upshape}
+
+% Farben
+\definecolor{lightgray}{rgb}{0.95,0.95,0.95}
+\definecolor{ateblue}{RGB}{31,78,121}
+\definecolor{ategreen}{RGB}{46,125,50}
+\definecolor{atered}{RGB}{183,28,28}
+\definecolor{ateorange}{RGB}{230,120,20}
+\definecolor{codegreen}{RGB}{40,120,40}
+\definecolor{codeblue}{RGB}{30,60,160}
+
+% SystemVerilog-Listings
+\lstdefinelanguage{SystemVerilog}{
+  morekeywords={module,endmodule,input,output,inout,logic,wire,reg,always_ff,always_comb,
+    assign,begin,end,if,else,case,endcase,unique,default,posedge,negedge,or,and,
+    parameter,localparam,int,bit,function,endfunction,task,endtask,return,package,
+    endpackage,import,typedef,enum,for,automatic,initial},
+  sensitive=true,
+  morecomment=[l]{//},
+  morecomment=[s]{/*}{*/},
+  morestring=[b]",
+}
+\lstset{
+  language=SystemVerilog,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{codeblue}\bfseries,
+  commentstyle=\color{codegreen}\itshape,
+  backgroundcolor=\color{lightgray},
+  frame=single, framerule=0pt,
+  numbers=left, numberstyle=\tiny\color{gray}, numbersep=6pt,
+  xleftmargin=1.5em, framexleftmargin=1.5em,
+  breaklines=true, showstringspaces=false, tabsize=2,
+  columns=fullflexible, keepspaces=true,
+  literate={ä}{{\"a}}1 {ö}{{\"o}}1 {ü}{{\"u}}1 {Ä}{{\"A}}1 {Ö}{{\"O}}1 {Ü}{{\"U}}1 {ß}{{\ss}}1
+}
+
+
+\usepackage[colorlinks=true, bookmarks, bookmarksnumbered, bookmarksopen, bookmarksopenlevel=1,
+  linkcolor=black, citecolor=black, urlcolor=blue, filecolor=blue,
+  pdfpagelayout=OneColumn, plainpages=false, pdfpagelabels,
+  pdfauthor={Canay Acikgöz},
+  pdftitle={Mini-ATE: Eine FPGA-basierte DFT- und Testplattform},
+  pdfsubject={Design for Test, Scan, JTAG, Fehlersimulation},
+  pdfkeywords={DFT, Scan, JTAG, IEEE 1149.1, ATPG, Stuck-at, FPGA, PYNQ}]{hyperref}
+
+% Eigene Kürzel
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\projekt}{Mini-ATE}
+
+\begin{document}
+
+% ---------------------------------------------------------------- Titelseite
+\begin{titlepage}
+  \centering
+  \vspace*{2.2cm}
+  {\sffamily\bfseries\fontsize{40}{44}\selectfont\color{ateblue}Mini-ATE\par}
+  \vspace{0.3cm}
+  {\sffamily\large FPGA-basierte DFT- und Testplattform\par}
+  \vspace{3.2cm}
+  {\Huge\bfseries PROJEKTDOKUMENTATION\par}
+  \vspace{2.2cm}
+  {\Large\bfseries Scan-Design, JTAG-Testzugang und Fehlersimulation\\[0.2em]
+   für einen eigenen Prüfling auf dem PYNQ-Z1\par}
+  \vfill
+  \begin{tabular}{@{}p{4cm}l@{}}
+    erstellt von: & Canay Acikgöz \\
+                  & M.Sc. Microelectronics and Chip Design \\
+                  & Technische Universität München \\[1.2em]
+    Stand:        & Phase 1, \today \\[1.2em]
+    Repository:   & \texttt{github.com/CanayAcikgoez/mini-ate} \\
+  \end{tabular}
+  \vspace*{1.5cm}
+\end{titlepage}
+
+% Vorspann römisch nummeriert (wie Bachelorarbeit)
+\frontmatter
+\input{kapitel/00_kurzfassung}
+\tableofcontents
+\listoffigures
+\listoftables
+\lstlistoflistings
+
+% Hauptteil arabisch ab Kapitel 1
+\mainmatter
+\input{kapitel/01_einleitung}
+\input{kapitel/02_grundlagen}
+\input{kapitel/03_architektur}
+\input{kapitel/04_implementierung}
+\input{kapitel/05_verifikation}
+\input{kapitel/06_ausblick}
+
+\appendix
+\input{kapitel/anhang}
+
+\backmatter
+\input{kapitel/literatur}
+
+\end{document}

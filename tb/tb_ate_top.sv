@@ -1,0 +1,329 @@
+`timescale 1ns/1ps
+// -----------------------------------------------------------------------------
+// tb_ate_top.sv -- the "tester" in simulation
+//
+// Drives ate_dut_top only through its JTAG pins, like a real ATE / the PYNQ
+// later. Contains an independent reference model of the MAC unit (written
+// from the specification, not copied from the RTL).
+//
+//   T1  IDCODE after reset
+//   T2  BYPASS: 1-bit delay
+//   T3  scan chain integrity (flush test, 2 x chain length in one shift)
+//   T4  N_PAT random scan patterns, response vs. reference model
+//   T5  fault campaign: every stuck-at fault on the fault-site nets
+//       (fi_pkg), N_FPAT random patterns each -> fault coverage, and the
+//       pattern index of first detection (coverage curve)
+//   T6  DUT_RESET instruction clears the state register
+//
+// Plusargs: +N_PAT=<n> (default 200), +N_FPAT=<n> (default 64), +SEED=<n>
+// Result lines start with "RESULT", the coverage curve with "CURVE",
+// one line per fault with "FAULT" (CSV-like, for the documentation).
+// -----------------------------------------------------------------------------
+module tb_ate_top;
+
+  import fi_pkg::*;
+
+  localparam int    PI_W = 19, ST_W = 29, PO_W = 37;
+  localparam int    L    = PI_W + ST_W + PO_W;     // 85
+  localparam real   TCK_NS = 20.0;                 // 50 MHz TCK in simulation
+  localparam logic [31:0] IDCODE = 32'h1A7E_0001;
+
+  localparam logic [3:0] I_IDCODE = 4'b0001, I_SCAN = 4'b0010,
+                         I_DUT_RESET = 4'b0011, I_BYPASS = 4'b1111;
+
+  // ---- DUT ---------------------------------------------------------------------
+  logic tck = 0, tms = 1, tdi = 0, trst_n = 0;
+  logic tdo, tdo_en;
+
+  ate_dut_top dut (.tck, .tms, .tdi, .trst_n, .tdo, .tdo_en);
+
+  int errors = 0;
+  int unsigned seed;
+
+  // xorshift32 (Marsaglia). Own generator instead of $urandom: XSim does not
+  // support seeding $urandom, and the Python tester on the PYNQ can produce
+  // exactly the same pattern sequence from the same seed.
+  logic [31:0] rng_s = 32'h1;
+  function automatic logic [31:0] rng32();
+    rng_s ^= rng_s << 13;
+    rng_s ^= rng_s >> 17;
+    rng_s ^= rng_s << 5;
+    return rng_s;
+  endfunction
+
+  // ---- JTAG master ---------------------------------------------------------------
+  // One TCK period: drive TMS/TDI while TCK is low, sample TDO just before
+  // the rising edge (TDO changes on the falling edge).
+  task automatic tick(input bit tms_v, input bit tdi_v, output bit tdo_v);
+    tms = tms_v;
+    tdi = tdi_v;
+    #(TCK_NS / 2);
+    tdo_v = tdo;
+    tck = 1;
+    #(TCK_NS / 2);
+    tck = 0;
+  endtask
+
+  task automatic tick0(input bit tms_v);
+    bit d;
+    tick(tms_v, 1'b0, d);
+  endtask
+
+  // Test-Logic-Reset (5 x TMS=1), then Run-Test/Idle
+  task automatic tap_reset();
+    repeat (5) tick0(1);
+    tick0(0);
+  endtask
+
+  // From Run-Test/Idle: shift 'len' bits LSB first, return to Run-Test/Idle.
+  task automatic shift_ir(input logic [3:0] ir);
+    bit d;
+    tick0(1); tick0(1); tick0(0); tick0(0);      // Sel-DR, Sel-IR, Cap-IR, Shift-IR
+    for (int i = 0; i < 4; i++) tick(i == 3, ir[i], d);
+    tick0(1); tick0(0);                          // Update-IR, RTI
+  endtask
+
+  localparam int MAXL = 2 * L + 8;
+  task automatic shift_dr(input int len, input logic [MAXL-1:0] din,
+                          output logic [MAXL-1:0] dout);
+    bit d;
+    dout = '0;
+    tick0(1); tick0(0); tick0(0);                // Sel-DR, Cap-DR, Shift-DR
+    for (int i = 0; i < len; i++) begin
+      tick(i == len - 1, din[i], d);
+      dout[i] = d;
+    end
+    tick0(1); tick0(0);                          // Update-DR, RTI
+  endtask
+
+  // chain vector C[p], p = position counted from TDI, <-> shift order
+  function automatic logic [L-1:0] rev(input logic [L-1:0] v);
+    for (int i = 0; i < L; i++) rev[i] = v[L-1-i];
+  endfunction
+
+  function automatic logic [L-1:0] chain(input logic [PO_W-1:0] po,
+                                         input logic [ST_W-1:0] st,
+                                         input logic [PI_W-1:0] pi);
+    return {po, st, pi};
+  endfunction
+
+  // ---- reference model (from the spec in mac8_core.sv's header) -------------------
+  function automatic void ref_model(input logic [PI_W-1:0] pi, input logic [ST_W-1:0] st,
+                                    output logic [ST_W-1:0] st_n, output logic [PO_W-1:0] po);
+    logic [7:0]  a, b, cnt;
+    logic [1:0]  op;
+    logic        en, ovf;
+    logic [19:0] acc;
+    logic [15:0] prod;
+    logic [20:0] s;
+    {en, op, b, a}  = pi;
+    {ovf, cnt, acc} = st;
+    prod = a * b;
+    po   = {(acc == 0), prod, acc};
+    st_n = st;
+    if (en) begin
+      case (op)
+        2'b01: begin s = acc + prod; st_n = {ovf | s[20], cnt + 8'd1, s[19:0]}; end
+        2'b10: st_n = {1'b0, 8'd1, 4'b0, prod};
+        2'b11: st_n = '0;
+        default: ;
+      endcase
+    end
+  endfunction
+
+  function automatic logic [PI_W-1:0] rand_pi();
+    logic [PI_W-1:0] p;
+    p = rng32(); p[18] = (rng32() % 4) != 0;   // en mostly 1
+    return p;
+  endfunction
+
+  function automatic logic [ST_W-1:0] rand_st();
+    return rng32();
+  endfunction
+
+  // Apply a list of patterns (PI values + state) through the scan chain.
+  // Returns the number of mismatching responses and the index of the first
+  // mismatch (-1 if none). The response of pattern k is unloaded while
+  // pattern k+1 is loaded; one extra dummy load at the end unloads the last.
+  task automatic apply_list(input logic [PI_W-1:0] pis[$], input logic [ST_W-1:0] sts[$],
+                            output int n_bad, output int first_bad, input bit verbose);
+    logic [MAXL-1:0] o;
+    logic [L-1:0]    c, r, exp_r;
+    logic [PI_W-1:0] pi_prev;
+    logic [ST_W-1:0] st_prev, st_n;
+    logic [PO_W-1:0] po_n;
+    int n;
+    n = pis.size();
+    n_bad = 0; first_bad = -1;
+    for (int k = 0; k <= n; k++) begin
+      logic [PI_W-1:0] pi;
+      logic [ST_W-1:0] st;
+      pi = (k < n) ? pis[k] : '0;
+      st = (k < n) ? sts[k] : '0;
+      c  = chain('0, st, pi);
+      shift_dr(L, MAXL'(rev(c)), o);       // capture of pattern k-1 happened at the start
+      if (k > 0) begin
+        r = rev(o[L-1:0]);
+        ref_model(pi_prev, st_prev, st_n, po_n);
+        exp_r = chain(po_n, st_n, pi_prev);
+        if (r !== exp_r) begin
+          n_bad++;
+          if (first_bad < 0) first_bad = k - 1;
+          if (verbose && n_bad <= 3)
+            $display("  pattern %0d mismatch: got %h exp %h", k - 1, r, exp_r);
+        end
+      end
+      pi_prev = pi;
+      st_prev = st;
+    end
+  endtask
+
+  // n random patterns (pseudo-random, reproducible via +SEED)
+  task automatic run_patterns(input int n, output int n_bad, output int first_bad,
+                              input bit verbose);
+    logic [PI_W-1:0] pis[$];
+    logic [ST_W-1:0] sts[$];
+    for (int k = 0; k < n; k++) begin
+      pis.push_back(rand_pi());
+      sts.push_back(rand_st());
+    end
+    apply_list(pis, sts, n_bad, first_bad, verbose);
+  endtask
+
+  // Deterministic "top-up" patterns for the random-pattern-resistant faults
+  // (what an ATPG tool would add after random patterns). Built by hand:
+  //   D1: acc = 0, hold        -> acc_zero must read 1        (FI_ZERO sa0)
+  //   D2: acc = FFFFF, ovf = 0, mac 255*255 -> carry out      (FI_SUM[20] sa0)
+  task automatic run_topup(output int n_bad, output int first_bad);
+    logic [PI_W-1:0] pis[$];
+    logic [ST_W-1:0] sts[$];
+    pis.push_back({1'b1, 2'b00, 8'h00, 8'h00});            // en, hold, b, a
+    sts.push_back({1'b0, 8'h00, 20'h00000});               // ovf, cnt, acc
+    pis.push_back({1'b1, 2'b01, 8'hFF, 8'hFF});            // en, mac, 255*255
+    sts.push_back({1'b0, 8'h05, 20'hFFFFF});
+    apply_list(pis, sts, n_bad, first_bad, 1'b0);
+  endtask
+
+  // ---- tests ---------------------------------------------------------------------------
+  initial begin
+    logic [MAXL-1:0] o, din;
+    int n_pat, n_fpat, nb, fb;
+    n_pat = 200; n_fpat = 64; seed = 1;
+    void'($value$plusargs("N_PAT=%d", n_pat));
+    void'($value$plusargs("N_FPAT=%d", n_fpat));
+    void'($value$plusargs("SEED=%d", seed));
+    rng_s = (seed == 0) ? 32'h1 : seed;
+    fi_clear();
+
+    #(3 * TCK_NS) trst_n = 1;
+    tap_reset();
+
+    // T1 ----------------------------------------------------------------------
+    shift_dr(32, '0, o);
+    $display("RESULT T1 IDCODE read 0x%08h (expected 0x%08h) %s", o[31:0], IDCODE,
+             o[31:0] == IDCODE ? "PASS" : "FAIL");
+    if (o[31:0] != IDCODE) errors++;
+
+    // T2 ----------------------------------------------------------------------
+    shift_ir(I_BYPASS);
+    din = '0; din[31:0] = 32'hC0FF_EE11;
+    shift_dr(33, din, o);
+    $display("RESULT T2 BYPASS: out[32:1] 0x%08h, out[0] %0b %s", o[32:1], o[0],
+             (o[32:1] == 32'hC0FF_EE11 && o[0] == 1'b0) ? "PASS" : "FAIL");
+    if (!(o[32:1] == 32'hC0FF_EE11 && o[0] == 1'b0)) errors++;
+
+    // T3 ----------------------------------------------------------------------
+    shift_ir(I_SCAN);
+    begin
+      logic [L-1:0] p;
+      for (int i = 0; i < L; i += 32) p[i +: 32] = rng32();
+      din = '0;
+      din[L-1:0]   = p;          // first L bits: the pattern
+      din[2*L-1:L] = ~p;         // second L bits push it through
+      shift_dr(2 * L, din, o);
+      $display("RESULT T3 chain flush, length %0d: %s", L,
+               o[2*L-1:L] == p ? "PASS" : "FAIL");
+      if (o[2*L-1:L] != p) errors++;
+    end
+
+    // T4 ----------------------------------------------------------------------
+    run_patterns(n_pat, nb, fb, 1'b1);
+    $display("RESULT T4 %0d random scan patterns vs reference model: %0d mismatches %s",
+             n_pat, nb, nb == 0 ? "PASS" : "FAIL");
+    if (nb != 0) errors++;
+
+    // T5 ----------------------------------------------------------------------
+    begin
+      int n_faults, n_det, n_det_top, n_redundant;
+      int curve_pts [7];
+      int det_at [$];
+      n_faults = 0; n_det = 0; n_det_top = 0; n_redundant = 0;
+      curve_pts = '{1, 2, 4, 8, 16, 32, 64};
+      for (int s = 0; s < FI_NUM_SITES; s++) begin
+        for (int bt = 0; bt < FI_WIDTH[s]; bt++) begin
+          for (int v = 0; v < 2; v++) begin
+            fi_site_e site;
+            string    how;
+            site = fi_site_e'(s);
+            fi_set(site, bt, v[0]);
+            rng_s = (seed ^ 32'h5A5A_1234) | 32'h1;   // same pattern set for every fault
+            run_patterns(n_fpat, nb, fb, 1'b0);
+            n_faults++;
+            how = "random";
+            if (nb > 0) n_det++;
+            else begin
+              int nb2, fb2;
+              run_topup(nb2, fb2);
+              if (nb2 > 0) begin n_det_top++; how = "topup"; end
+              else how = "undetected";
+            end
+            // FI_OPDEC bit 0 (hold decode) drives no logic: redundant, untestable
+            if (site == FI_OPDEC && bt == 0) begin n_redundant++; how = {how, "_redundant"}; end
+            det_at.push_back(fb);
+            $display("FAULT %s,%0d,sa%0d,%s,%0d", site.name(), bt, v, how, fb);
+          end
+        end
+      end
+      fi_clear();
+      $display("RESULT T5 fault campaign: %0d stuck-at faults, %0d detected with %0d random patterns -> coverage %0.1f %%",
+               n_faults, n_det, n_fpat, 100.0 * n_det / n_faults);
+      $display("RESULT T5 + 2 deterministic top-up patterns: %0d more detected -> %0.1f %% of all, %0.1f %% of %0d testable (%0d redundant)",
+               n_det_top, 100.0 * (n_det + n_det_top) / n_faults,
+               100.0 * (n_det + n_det_top) / (n_faults - n_redundant), n_faults - n_redundant, n_redundant);
+      foreach (curve_pts[i]) begin
+        int c;
+        c = 0;
+        if (curve_pts[i] > n_fpat) break;
+        foreach (det_at[j]) if (det_at[j] >= 0 && det_at[j] < curve_pts[i]) c++;
+        $display("CURVE %0d patterns: %0.1f %%", curve_pts[i], 100.0 * c / n_faults);
+      end
+    end
+
+    // T6 ----------------------------------------------------------------------
+    begin
+      logic [L-1:0]    c, r;
+      logic [ST_W-1:0] st_after;
+      c = chain('0, {ST_W{1'b1}}, '0);
+      shift_ir(I_SCAN);
+      shift_dr(L, MAXL'(rev(c)), o);          // state = all ones
+      shift_ir(I_DUT_RESET);                    // reset active while this IR is selected
+      shift_ir(I_SCAN);
+      shift_dr(L, '0, o);                        // capture with pi = 0 (hold), then unload
+      // after reset the state is 0; the capture with en=0 keeps it 0
+      r = rev(o[L-1:0]);
+      st_after = r[PI_W +: ST_W];
+      $display("RESULT T6 DUT_RESET: state after reset 0x%08h %s", st_after,
+               st_after == '0 ? "PASS" : "FAIL");
+      if (st_after != '0) errors++;
+    end
+
+    $display("TB_ATE_TOP: %s (%0d errors)", errors == 0 ? "ALL TESTS PASSED" : "FAILED", errors);
+    $finish;
+  end
+
+  initial begin
+    #(2s);
+    $fatal(1, "watchdog");
+  end
+
+endmodule

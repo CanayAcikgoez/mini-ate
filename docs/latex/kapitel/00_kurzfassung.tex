@@ -1,0 +1,39 @@
+\chapter*{Kurzfassung}
+\addcontentsline{toc}{chapter}{Kurzfassung}
+
+Diese Dokumentation beschreibt den Aufbau von \projekt{}, einer kleinen, selbst entwickelten
+Testplattform für digitale Schaltungen. Sie bildet im Kleinen nach, was ein industrieller
+Chiptester (\emph{Automatic Test Equipment}, ATE) und die Design-for-Test-Strukturen (DFT) eines
+Chips gemeinsam leisten: Ein Prüfling wird ausschließlich über einen standardisierten
+JTAG-Zugang nach IEEE~1149.1 angesprochen, seine Zustandsregister sind zu einer Scan-Kette
+verbunden, und ein Tester spielt Testmuster ein und vergleicht die Antworten mit einem
+Referenzmodell.
+
+Als Prüfling dient eine eigens entworfene 8$\times$8-Bit-Multiply-Accumulate-Einheit mit
+29 Zustandsbits. Zusammen mit Eingangs- und Ausgangszellen ergibt sich eine Testkette von
+85~Bit, die über die vier JTAG-Signale TCK, TMS, TDI und TDO gesteuert wird. In der ersten
+Projektphase wurden TAP-Controller, Scan-Kette und Prüfling in SystemVerilog implementiert
+und mit einer selbstprüfenden Testbench verifiziert. Eine simulationsbasierte
+Fehlerkampagne mit 100~Stuck-at-Fehlern zeigt, dass 64~Zufallsmuster bereits 96\,\% der
+Fehler aufdecken. Zwei gezielt berechnete Zusatzmuster schließen die Lücke zu 100\,\% aller
+testbaren Fehler; die verbleibenden zwei Fehler liegen in redundanter Logik und sind
+grundsätzlich nicht testbar.
+
+Die weiteren Phasen bringen das System auf ein PYNQ-Z1-Board: Die ARM-Kerne des Zynq
+übernehmen die Rolle des Testers, die programmierbare Logik enthält den Prüfling. Geplant
+sind außerdem Memory- und Logic-BIST, Testmuster aus einem Open-Source-ATPG-Werkzeug, eine
+UVM-Testumgebung sowie eine Anbindung an Sprachmodelle über das Model Context Protocol.
+
+\clearpage
+\section*{Abstract}
+
+This document describes \projekt{}, a small self-built test platform for digital circuits. It
+mirrors in miniature what industrial automatic test equipment and on-chip design-for-test
+structures do together: the device under test is accessed only through an IEEE~1149.1 JTAG
+port, its state registers form a scan chain, and a tester shifts in patterns and compares the
+responses against a reference model. Phase~1 implements a TAP controller, an 85-bit test
+chain and an 8$\times$8-bit multiply-accumulate unit in SystemVerilog, verified by a
+self-checking testbench. A simulated campaign of 100 stuck-at faults reaches 96\,\% coverage
+with 64 random patterns and 100\,\% of all testable faults with two additional deterministic
+patterns. Later phases move the system onto a PYNQ-Z1 board, with the Zynq ARM cores acting as
+the tester.

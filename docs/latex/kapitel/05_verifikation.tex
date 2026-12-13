@@ -1,0 +1,162 @@
+\chapter{Verifikation und Ergebnisse}
+\label{chap:verifikation}
+
+Die Verifikation von Phase~1 erfolgt in der Simulation mit Vivado XSim. Die Testbench
+\code{tb\_ate\_top.sv} nimmt dabei bereits die Rolle des späteren Testers ein: Sie spricht den
+Prüfling ausschließlich über die vier JTAG-Signale an und kennt sein Inneres nur über die
+Spezifikation. Alle Zahlen in diesem Kapitel stammen aus dem Simulationslauf, dessen Log im
+Repository unter \code{sim/logs/} liegt.
+
+\section{Aufbau der Testbench}
+
+Die Testbench besteht aus drei Bausteinen:
+\begin{description}
+  \item[JTAG-Master:] Tasks für einen TCK-Takt (\code{tick}), den TAP-Reset und das Schieben
+        von Instruktions- und Datenregistern (\code{shift\_ir}, \code{shift\_dr}). TMS und TDI
+        werden bei niedrigem TCK gesetzt, TDO wird unmittelbar vor der steigenden Flanke
+        abgetastet.
+  \item[Referenzmodell:] eine Funktion, die aus Eingängen und Zustand den erwarteten
+        Folgezustand und die erwarteten Ausgänge berechnet. Sie ist unabhängig vom RTL-Code aus
+        der Spezifikation geschrieben, damit ein Denkfehler im Entwurf nicht unbemerkt in die
+        Erwartungswerte übernommen wird.
+  \item[Mustergenerator:] ein eigener Xorshift-Zufallsgenerator \cite{marsaglia}. Er ist
+        reproduzierbar über einen Startwert und lässt sich in Python identisch nachbauen, sodass
+        der Hardwaretester in Phase~2 exakt dieselben Muster erzeugen kann.
+\end{description}
+
+\section{Funktionstests}
+
+Tabelle~\ref{tab:tests} zeigt die Tests und ihre Ergebnisse. Der vollständige Lauf dauert auf
+einem aktuellen Laptop etwa sechs Sekunden.
+
+\begin{table}[htb]
+  \centering
+  \caption{Tests der Testbench und Ergebnisse}
+  \label{tab:tests}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    Test & Prüft & Ergebnis \\
+    \midrule
+    T1 & IDCODE direkt nach dem TAP-Reset & \code{0x1A7E0001}, \textcolor{ategreen}{bestanden} \\
+    T2 & BYPASS verzögert genau um einen Takt & \textcolor{ategreen}{bestanden} \\
+    T3 & Integrität der 85-Bit-Kette (Flush-Test mit doppelter Länge) & \textcolor{ategreen}{bestanden} \\
+    T4 & 200 Zufallsmuster gegen das Referenzmodell & 0 Abweichungen, \textcolor{ategreen}{bestanden} \\
+    T5 & Fehlerkampagne mit 100 Stuck-at-Fehlern & siehe Abschnitt~\ref{sec:fehlerkampagne} \\
+    T6 & DUT\_RESET setzt das Zustandsregister zurück & \textcolor{ategreen}{bestanden} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Der Flush-Test T3 verdient eine Erklärung. Jeder Weg in den Zustand \emph{Shift-DR} führt
+über \emph{Capture-DR}, und bei der Instruktion SCAN löst \emph{Capture-DR} einen
+Funktionstakt aus. Ein einfaches \enquote{Muster hinein, Muster heraus} würde deshalb den
+Inhalt verändern. T3 schiebt stattdessen in einem einzigen Schiebevorgang die doppelte
+Kettenlänge: Die ersten 85~Bit sind das Prüfmuster, die zweiten 85~Bit schieben es vollständig
+hindurch. Kommt das Muster unverändert an TDO an, ist jede Zelle der Kette intakt.
+
+\section{Fehlerkampagne}
+\label{sec:fehlerkampagne}
+
+Für die Fehlerkampagne wird jeder der 100 Fehler aus Tabelle~\ref{tab:fisites} einzeln
+eingebaut. Für jeden Fehler laufen dieselben 64 Zufallsmuster; ein Fehler gilt als erkannt,
+sobald eine Antwort vom Referenzmodell abweicht. Zusätzlich wird festgehalten, beim wievielten
+Muster ein Fehler zum ersten Mal auffällt. Daraus ergibt sich die Abdeckungskurve in
+Abb.~\ref{fig:coverage}.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=0.85\textwidth, height=6.2cm,
+        xmode=log, log basis x=2,
+        xmin=0.8, xmax=80, ymin=0, ymax=105,
+        xtick={1,2,4,8,16,32,64},
+        xticklabels={1,2,4,8,16,32,64},
+        xlabel={Anzahl Zufallsmuster},
+        ylabel={Fehlerabdeckung [\%]},
+        grid=major, grid style={gray!25},
+        legend style={at={(0.5,-0.28)}, anchor=north, legend columns=1, draw=none},
+        legend cell align=left,
+        every axis plot/.append style={thick}]
+      \addplot[color=ateblue, mark=*] coordinates {
+        (1,20) (2,26) (4,35) (8,67) (16,95) (32,96) (64,96)};
+      \addlegendentry{nur Zufallsmuster}
+      \addplot[color=ategreen, dashed, mark=none] coordinates {(0.8,98) (80,98)};
+      \addlegendentry{+ 2 deterministische Muster (98\,\%)}
+      \addplot[color=atered, dotted, mark=none] coordinates {(0.8,100) (80,100)};
+      \addlegendentry{Obergrenze: 100\,\% aller Fehler}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Fehlerabdeckung über der Anzahl der Zufallsmuster}
+  \label{fig:coverage}
+\end{figure}
+
+Die Kurve zeigt das typische Verhalten von Zufallsmustern: Nach wenigen Mustern steigt die
+Abdeckung steil an, ab etwa 16~Mustern flacht sie ab. Mit 64~Mustern sind 96~von 100~Fehlern
+erkannt. Tabelle~\ref{tab:persite} schlüsselt das Ergebnis nach Fehlerorten auf.
+
+\begin{table}[htb]
+  \centering
+  \caption{Ergebnis der Fehlerkampagne nach Fehlerorten}
+  \label{tab:persite}
+  \begin{tabular}{@{}l c c c c c@{}}
+    \toprule
+    Fehlerort & Fehler & Zufall & Zusatzmuster & redundant & \O{} erstes Muster \\
+    \midrule
+    \code{FI\_PROD}   & 32 & 32 & 0 & 0 & 1,2 \\
+    \code{FI\_SUM}    & 42 & 41 & 1 & 0 & 8,4 \\
+    \code{FI\_CNTINC} & 16 & 16 & 0 & 0 & 8,5 \\
+    \code{FI\_OPDEC}  & 8  & 6  & 0 & 2 & 1,5 \\
+    \code{FI\_ZERO}   & 2  & 1  & 1 & 0 & 0,0 \\
+    \midrule
+    Summe             & 100 & 96 & 2 & 2 & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Auffällig ist der Unterschied zwischen den Fehlerorten. Fehler im Multiplizierer werden fast
+sofort gefunden, weil das Produkt direkt am Ausgang liegt und jedes Zufallsmuster ein anderes
+Produkt erzeugt. Fehler im Zähler und im Addierer brauchen im Mittel über acht Muster: Sie
+werden nur sichtbar, wenn zufällig der Befehl MAC gewählt ist, und bei höheren Bits erst,
+wenn ein passender Übertrag entsteht.
+
+\section{Diskussion der unentdeckten Fehler}
+
+Die vier Fehler, die die Zufallsmuster nicht finden, fallen in zwei Gruppen, die genau den
+Grundlagen aus Kapitel~\ref{chap:grundlagen} entsprechen.
+
+\subsection*{Zufallsresistente Fehler}
+\begin{description}
+  \item[\code{FI\_ZERO} stuck-at-0:] Das Null-Flag geht nur auf 1, wenn alle 20~Bit des
+        Akkumulators null sind. Bei zufälligem Zustand geschieht das mit einer
+        Wahrscheinlichkeit von $2^{-20} \approx 10^{-6}$. Ein Zufallsmuster wird diesen Fall
+        praktisch nie treffen.
+  \item[\code{FI\_SUM}, Bit 20, stuck-at-0:] Der Übertrag aus der Addition entsteht nur, wenn
+        der Akkumulator fast voll ist und gleichzeitig ein großes Produkt addiert wird. Zudem
+        muss der Befehl MAC aktiv und das Überlaufbit noch nicht gesetzt sein. Pro Muster liegt
+        die Wahrscheinlichkeit grob im Promillebereich.
+\end{description}
+Für beide Fehler genügt jeweils ein gezielt konstruiertes Muster: Akkumulator null mit Befehl
+\enquote{halten} beziehungsweise Akkumulator \code{0xFFFFF} mit $255 \cdot 255$ und Befehl MAC.
+Genau so arbeitet ein ATPG-Werkzeug: Es ergänzt die Zufallsmuster um wenige deterministische
+Muster für die schwer erreichbaren Fehler. Mit diesen zwei Zusatzmustern steigt die Abdeckung
+auf 98\,\%.
+
+\subsection*{Redundante Fehler}
+Die beiden Fehler auf \code{FI\_OPDEC}, Bit~0, können grundsätzlich nicht erkannt werden. Das
+Bit dekodiert den Befehl \enquote{halten}, wird in der Folgezustandslogik aber nicht benutzt,
+weil \enquote{halten} ohnehin der Standardfall ist. Ob das Bit 0 oder 1 ist, ändert am
+Verhalten nichts: Die Logik ist redundant. Ein Synthesewerkzeug würde sie entfernen, und im
+DFT-Sinn ist das die richtige Konsequenz.
+
+Bezogen auf die 98 testbaren Fehler erreicht der Mustersatz damit eine Testabdeckung von
+\textbf{100\,\%}.
+
+\section{Einordnung}
+
+Die Ergebnisse gelten für ein vereinfachtes Fehlermodell auf RTL-Ebene: 100 Fehler an
+ausgewählten Signalen, nicht an jedem Gatteranschluss einer Netzliste. Eine industrielle
+Fehlersimulation würde für denselben Entwurf mehrere tausend Fehler betrachten. Die
+qualitativen Effekte -- steiler Anstieg, zufallsresistente Fehler, redundante Logik -- zeigen
+sich aber bereits hier. Phase~4 überträgt die Kampagne deshalb auf die synthetisierte
+Netzliste und vergleicht die Zufallsmuster mit Mustern eines ATPG-Werkzeugs.

@@ -1,0 +1,21 @@
+# build/sim output
+sim/build/
+sim/logs/*.wdb
+*.jou
+*.log.bak
+xsim.dir/
+.Xil/
+# LaTeX
+docs/latex/*.aux
+docs/latex/*.toc
+docs/latex/*.lof
+docs/latex/*.lot
+docs/latex/*.out
+docs/latex/*.fls
+docs/latex/*.fdb_latexmk
+docs/latex/*.synctex.gz
+docs/latex/*.log
+docs/latex/kapitel/*.aux
+__pycache__/
+docs/latex/*.lol
+docs/latex/main.pdf

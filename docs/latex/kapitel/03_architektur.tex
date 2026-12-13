@@ -1,0 +1,90 @@
+\chapter{Systemarchitektur}
+\label{chap:architektur}
+
+Dieses Kapitel beschreibt, wie \projekt{} aufgebaut ist und in welchen Schritten das System
+entsteht. Die Grundidee ist eine klare Trennung zwischen \emph{Tester} und \emph{Prüfling},
+genau wie in einer industriellen Testumgebung: Der Tester kennt den Prüfling nur über seine
+Pins und seine Spezifikation, nicht über seine internen Signale.
+
+\section{Gesamtsystem}
+
+Abbildung~\ref{fig:system} zeigt das Zielsystem auf dem PYNQ-Z1-Board. Der Xilinx Zynq-7020
+vereint zwei ARM-Cortex-A9-Kerne (\emph{Processing System}, PS) und programmierbare Logik
+(\emph{Programmable Logic}, PL) auf einem Chip \cite{pynq}.
+
+\begin{figure}[htb]
+  \centering
+  \begin{tikzpicture}[>=Stealth, font=\small,
+      box/.style={draw, thick, rounded corners=3pt, align=center, minimum height=1.0cm},
+      grp/.style={draw, dashed, rounded corners=6pt, inner sep=10pt}]
+    % PS
+    \node[box, fill=ateblue!10, minimum width=3.6cm] (drv) at (0,0) {JTAG-Treiber\\{\scriptsize Bit-Bang über AXI-GPIO}};
+    \node[box, fill=ateblue!10, minimum width=3.6cm, below=0.5cm of drv] (py) {Python-Tester\\{\scriptsize Muster, Vergleich, Report}};
+    \node[grp, fit=(py)(drv), label={[font=\small\bfseries]above:Processing System (ARM)}] (ps) {};
+    % PL
+    \node[box, fill=ategreen!10, minimum width=2.4cm, right=3.6cm of drv] (tap) {TAP-\\Controller};
+    \node[box, fill=ateorange!15, minimum width=2.9cm, right=0.7cm of tap] (dut) {Prüfling\\{\scriptsize MAC-Einheit + Scan}};
+    \node[box, fill=ategreen!10, minimum width=2.4cm, below=0.5cm of tap] (dr) {IDCODE,\\Bypass};
+    \node[box, fill=ategreen!10, minimum width=2.9cm, below=0.5cm of dut] (bs) {PI-/PO-Zellen};
+    \node[grp, fit=(tap)(dut)(dr)(bs), label={[font=\small\bfseries]above:Programmable Logic (FPGA)}] (pl) {};
+    % Verbindungen
+    \draw[<->, thick] (py) -- (drv);
+    \draw[->, very thick, ateblue] ($(drv.east)+(0,0.18)$) -- node[above, font=\scriptsize] {TCK, TMS, TDI} ($(tap.west)+(0,0.18)$);
+    \draw[<-, very thick, ateblue] ($(drv.east)+(0,-0.18)$) -- node[below, font=\scriptsize] {TDO} ($(tap.west)+(0,-0.18)$);
+    \draw[<->, thick] (tap) -- (dut);
+    \draw[<->, thick] (tap) -- (dr);
+    \draw[<->, thick] (dut) -- (bs);
+  \end{tikzpicture}
+  \caption{Zielarchitektur: ARM-Kerne als Tester, FPGA-Logik als Prüfling mit JTAG-Zugang}
+  \label{fig:system}
+\end{figure}
+
+\begin{description}
+  \item[Prüfling (PL):] die eigentliche Schaltung, die getestet wird, zusammen mit ihren
+        DFT-Strukturen: Scan-Kette, Eingangs- und Ausgangszellen sowie TAP-Controller. Nach
+        außen sind nur die vier JTAG-Signale sichtbar.
+  \item[Tester (PS):] ein Python-Programm auf den ARM-Kernen. Es erzeugt Testmuster, spielt sie
+        über JTAG ein, liest die Antworten zurück und vergleicht sie mit einem Referenzmodell.
+        Die JTAG-Signale erzeugt es zunächst per Bit-Bang über einen AXI-GPIO-Block.
+  \item[Referenzmodell:] eine unabhängige Beschreibung des erwarteten Verhaltens, geschrieben
+        aus der Spezifikation und nicht aus dem RTL-Code. In der Simulation ist es eine
+        SystemVerilog-Funktion, auf dem Board eine Python-Funktion.
+\end{description}
+
+\section{Taktkonzept}
+
+Die gesamte Testlogik einschließlich des Prüflings läuft mit TCK. Das vermeidet
+Taktbereichsübergänge zwischen Testlogik und Prüfling, die in einem ersten Schritt nur
+zusätzliche Fehlerquellen wären. Der Tester bestimmt damit über TMS selbst, an welcher Flanke
+geschoben und an welcher Flanke ein Funktionstakt ausgeführt wird. Die Kehrseite: Ein
+\emph{At-Speed}-Test, der Verzögerungsfehler bei voller Taktfrequenz findet, ist so noch
+nicht möglich. Er ist als Erweiterung in einer späteren Phase vorgesehen.
+
+\section{Projektphasen}
+\label{sec:phasen}
+
+\begin{table}[htb]
+  \centering
+  \caption{Phasenplan von \projekt{}}
+  \label{tab:phasen}
+  \begin{tabularx}{\textwidth}{@{}l X l@{}}
+    \toprule
+    Phase & Inhalt & Stand \\
+    \midrule
+    1 & Prüfling, Scan-Kette, TAP-Controller, Testbench mit Referenzmodell,
+        Fehlerkampagne in der Simulation & \textcolor{ategreen}{abgeschlossen} \\
+    2 & Bitfile für den PYNQ-Z1, Python-Tester auf den ARM-Kernen, Testlauf auf Hardware,
+        Fehlereinbau per Konfiguration & geplant \\
+    3 & Memory-BIST (March C$-$) für einen Block-RAM, Logic-BIST mit LFSR und MISR & geplant \\
+    4 & Testmuster aus einem Open-Source-ATPG-Werkzeug auf Gatterebene,
+        Fehlersimulation der Netzliste & geplant \\
+    5 & UVM-Testumgebung für den Prüfling, Wiederverwendung der Sequenzen auf Hardware & geplant \\
+    6 & LLM-Anbindung über das Model Context Protocol: Build, Programmierung, Test und
+        Report-Auswertung als Werkzeuge für ein Sprachmodell & geplant \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Jede Phase endet mit einem lauffähigen, dokumentierten Stand. Die Reihenfolge folgt dem
+Gedanken, zuerst den Kern (Testzugang und Bewertung) solide zu machen und erst danach
+Komfort und Automatisierung hinzuzufügen.

@@ -1,0 +1,85 @@
+\chapter{Einleitung}
+\label{chap:einleitung}
+
+Ein Chip, der aus der Fertigung kommt, ist zunächst nur ein Stück Silizium, von dem niemand
+weiß, ob es funktioniert. Schon ein einziger Kurzschluss zwischen zwei Leiterbahnen oder ein
+fehlender Kontakt kann eine ganze Funktion unbrauchbar machen. Weil sich das Innere eines
+modernen Chips nicht direkt beobachten lässt, muss jeder einzelne Baustein vor der
+Auslieferung über seine Anschlüsse geprüft werden -- in wenigen Sekunden, automatisiert und
+mit möglichst hoher Sicherheit, dass ein defekter Chip auch als defekt erkannt wird.
+
+Damit das überhaupt möglich ist, wird die Testbarkeit bereits beim Entwurf eingeplant. Dieser
+Ansatz heißt \emph{Design for Test} (DFT). Zu seinen wichtigsten Werkzeugen gehören
+Scan-Ketten, die alle Flipflops eines Chips zu einem langen Schieberegister verbinden, der
+standardisierte Testzugang JTAG nach IEEE~1149.1 sowie eingebaute Selbsttests (BIST). Auf der
+anderen Seite steht der Tester, das \emph{Automatic Test Equipment} (ATE), das Testmuster
+anlegt, die Antworten auswertet und über \enquote{gut} oder \enquote{schlecht} entscheidet.
+
+\section{Motivation}
+
+Im Rahmen des Masterstudiums Microelectronics and Chip Design habe ich als Teil eines
+studentischen Teams einen Security-Accelerator-SoC bis zum Tapeout in GlobalFoundries
+22\,nm begleitet. Dabei wurde deutlich, wie viel Arbeit nach dem eigentlichen Logikentwurf
+noch folgt: Physical Design, Signoff-Prüfungen und schließlich die Frage, wie man den
+fertigen Chip testet. Gerade dieser letzte Schritt ist im Studium oft nur Theorie, weil
+DFT-Werkzeuge und Tester in der Industrie teuer und schwer zugänglich sind.
+
+\projekt{} setzt genau hier an. Statt DFT nur auf dem Papier zu betrachten, wird die gesamte
+Kette vom Scan-Design über den JTAG-Zugang bis zum Tester selbst gebaut und auf echter
+Hardware betrieben. Ein FPGA-Board mit integrierten ARM-Kernen bietet dafür eine ideale
+Grundlage: Die programmierbare Logik nimmt den Prüfling samt Teststrukturen auf, und die
+Prozessorkerne übernehmen die Rolle des Testers. So entsteht ein Testlabor im
+Taschenformat, an dem sich Konzepte wie Fehlerabdeckung, zufallsresistente Fehler oder
+redundante Logik nicht nur nachlesen, sondern messen lassen.
+
+\section{Zielsetzung}
+
+Ziel des Projekts ist eine vollständige, nachvollziehbare Testplattform für einen selbst
+entworfenen digitalen Prüfling. Im Einzelnen soll sie
+\begin{itemize}
+  \item den Prüfling ausschließlich über eine JTAG-Schnittstelle nach IEEE~1149.1 zugänglich
+        machen,
+  \item alle Zustandsregister des Prüflings über eine Scan-Kette steuer- und beobachtbar
+        machen,
+  \item Testmuster automatisiert anlegen und die Antworten gegen ein unabhängiges
+        Referenzmodell prüfen,
+  \item die Qualität eines Testmustersatzes über eine Fehlersimulation mit dem
+        Stuck-at-Modell quantitativ bewerten (Fehlerabdeckung),
+  \item und schrittweise auf echter Hardware (PYNQ-Z1) mit einem softwaregesteuerten Tester
+        betrieben werden.
+\end{itemize}
+
+Das Projekt ist in Phasen gegliedert (Kapitel~\ref{chap:architektur}). Diese Dokumentation
+beschreibt den Stand nach Phase~1: Prüfling, Scan-Kette, TAP-Controller und deren
+Verifikation inklusive einer ersten Fehlerkampagne in der Simulation.
+
+\section{Aufbau der Dokumentation}
+
+Kapitel~\ref{chap:grundlagen} führt in die notwendigen Grundlagen ein: Fehlermodelle,
+Scan-Design, den JTAG-Standard und die Bewertung von Testmustern.
+Kapitel~\ref{chap:architektur} stellt die Gesamtarchitektur und den Phasenplan vor.
+Kapitel~\ref{chap:implementierung} beschreibt die Implementierung von Prüfling, Scan-Kette und
+TAP-Controller. Kapitel~\ref{chap:verifikation} zeigt die Verifikation und die Ergebnisse der
+Fehlerkampagne. Kapitel~\ref{chap:ausblick} fasst zusammen und gibt einen Ausblick auf die
+folgenden Phasen.
+
+\section{Umgang mit KI-gestützten Tools}
+
+Wie schon in meiner Bachelorarbeit kamen auch in diesem Projekt KI-gestützte Werkzeuge gezielt
+zum Einsatz. Eingesetzt wurde Claude (Anthropic) als Programmier- und Schreibassistent.
+
+\subsection*{Einsatzbereiche}
+\begin{itemize}
+  \item Coding-Unterstützung: Entwürfe für RTL-Module, Testbench-Tasks und Build-Skripte,
+        anschließend geprüft, simuliert und überarbeitet.
+  \item Debugging und Review: Fehlersuche bei Simulationsläufen, Gegenchecks der
+        JTAG-Zustandsmaschine gegen den Standard, Vorschläge für Testfälle.
+  \item Textarbeit: Strukturierung der Dokumentation, Formulierungsvorschläge.
+\end{itemize}
+
+\subsection*{Qualitätssicherung und Verantwortung}
+\begin{itemize}
+  \item Alle Ergebnisse in dieser Dokumentation stammen aus tatsächlich ausgeführten
+        Simulationen; die Logdateien liegen im Repository.
+  \item Die fachliche Verantwortung und die finale Abnahme liegen beim Verfasser.
+\end{itemize}
