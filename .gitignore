@@ -19,3 +19,6 @@ docs/latex/kapitel/*.aux
 __pycache__/
 docs/latex/*.lol
 docs/latex/main.pdf
+fpga/build/
+tester/logs/program_*.log
+fpga/clockInfo.txt

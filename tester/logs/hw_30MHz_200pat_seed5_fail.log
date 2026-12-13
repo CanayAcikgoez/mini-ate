@@ -1,0 +1,25 @@
+xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:44)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+30000
+Info : ftdi: if you experience problems at higher adapter clocks, try the command "ftdi tdo_sample_edge falling"
+Info : clock speed 30000 kHz
+Info : JTAG tap: mate.tap tap/device found: 0x34fc0003 (mfg: 0x001 (AMD), part: 0x4fc0, ver: 0x3)
+Warn : JTAG tap: mate.tap       UNEXPECTED: 0x34fc0003 (mfg: 0x001 (AMD), part: 0x4fc0, ver: 0x3)
+Error: JTAG tap: mate.tap  expected 1 of 1: 0x1a7e0001 (mfg: 0x000 (<invalid>), part: 0xa7e0, ver: 0x1)
+Error: Trying to use configured scan chain anyway...
+Error: mate.tap: IR capture error; saw 0x03 not 0x01
+Warn : Bypassing JTAG setup events due to errors
+Warn : gdb services need one or more targets defined
+RESULT T1 IDCODE read 0x34fc0003 (expected 0x1a7e0001) FAIL
+RESULT T2 BYPASS: out[32:1] 0x81ffdc22, out[0] 0 FAIL
+RESULT T3 chain flush, length 85: FAIL
+  pattern 0 mismatch: po 01fc1f9edb/03d81f3db7 st 14ffbdff/0ddf3db7 pi 6e7a3/4eb43 (got/exp)
+  pattern 1 mismatch: po 042644c6c2/086c89ad85 st 1bccddc1/1699ad85 pi 6dce1/498e3 (got/exp)
+  pattern 2 mismatch: po 00e1e5e2fc/01e3ebe5d9 st 10080f1f/00101e3e pi 35f39/69e31 (got/exp)
+RESULT T4 200 random scan patterns vs reference model: 200 mismatches FAIL
+INFO T4 200 patterns in 31 ms (6451.6 patterns/s at adapter speed 30000 kHz)
+RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
+MINI_ATE_HW: FAILED (4 errors)
+shutdown command invoked

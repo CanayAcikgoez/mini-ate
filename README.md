@@ -2,7 +2,7 @@
 
 Mini-ATE rebuilds, in miniature, what a production chip tester (ATE) and on-chip Design-for-Test structures do together. A self-designed device under test is reachable **only through an IEEE 1149.1 JTAG port**. Its state registers form a **scan chain**, and a tester shifts in patterns, applies one functional clock and compares the responses with an **independent reference model**. A **stuck-at fault campaign** measures how good a pattern set really is.
 
-The target platform is a **PYNQ-Z1** (Zynq-7020): the FPGA fabric holds the DUT with its test structures, and the ARM cores act as the tester.
+The target platform is a **PYNQ-Z1** (Zynq-7020). The FPGA fabric holds the DUT with its test structures. The tester is external: a PC with an FT4232H JTAG adapter running OpenOCD. Later the ARM cores will take over that role.
 
 ## Results (Phase 1, simulation)
 
@@ -22,6 +22,29 @@ The four faults the random patterns miss are textbook cases:
 
 - `acc_zero` stuck-at-0 and the adder carry-out stuck-at-0 are **random-pattern resistant**. They need a 20-bit all-zero or an almost-full accumulator, which random states hit with a probability of about 10⁻⁶. One hand-computed pattern each finds them, which is exactly what an ATPG tool adds after random patterns.
 - The `hold` opcode decode bit drives no logic. Both of its faults are **redundant** and untestable by definition.
+
+## Results (Phase 2a, hardware on the PYNQ-Z1)
+
+The same DUT RTL runs in the Zynq-7020 fabric (204 LUTs, 196 flip-flops, timing met). The tester is a PC with an FT4232H JTAG adapter on the PMOD pins, driven by OpenOCD. The test script ([`tester/mini_ate_tests.tcl`](tester/mini_ate_tests.tcl)) has its own reference model and the same xorshift generator as the testbench. With `SEED=1` it applies exactly the simulation's patterns.
+
+| Test | Result on hardware |
+|---|---|
+| IDCODE (OpenOCD chain scan and explicit scan) | `0x1A7E0001`, pass |
+| BYPASS | pass |
+| 85-bit scan chain flush test | pass |
+| 200 random scan patterns at 1 MHz TCK (simulation patterns) | 0 mismatches |
+| 50,000 random scan patterns at 10 MHz TCK | **0 mismatches** |
+| DUT_RESET instruction | pass |
+
+TCK frequency sweep (shmoo), 10,000 patterns per point:
+
+| TCK | Result |
+|---|---|
+| 1, 5, 10 MHz | pass, 0 mismatches |
+| 15 MHz | about 2 % of patterns fail with single-bit read errors (always 0 → 1). The DUT responses themselves were correct, so the limit is the JTAG link, most likely the jumper-wire connection |
+| 30 MHz | fails: OpenOCD no longer reads a valid IR capture value |
+
+Throughput is about 5,000 patterns/s. USB round trips limit it, not TCK. The logs are in [`tester/logs/`](tester/logs/).
 
 ## Architecture
 
@@ -44,6 +67,8 @@ TDI -> [19 PI cells] -> [29-bit DUT scan chain] -> [37 PO cells] -> TDO
 - `rtl/top/ate_dut_top.sv`: TAP, IDCODE, BYPASS, PI/PO cells and DUT
 - `rtl/dut/fi_pkg.sv`: simulation-only fault injection (stuck-at per selected net)
 - `tb/tb_ate_top.sv`: JTAG master, independent reference model, xorshift pattern generator (reproducible, can be mirrored in Python), tests T1–T6
+- `fpga/`: PYNQ-Z1 top level (heartbeat and status LEDs), constraints, non-project build script, prebuilt bitstream with timing and utilization reports
+- `tester/`: OpenOCD configuration for the FT4232H, hardware test script (Jim Tcl), PowerShell runner
 
 ## Run it
 
@@ -66,7 +91,8 @@ A detailed write-up in German (theory, architecture, implementation, results, 31
 | Phase | Content | Status |
 |---|---|---|
 | 1 | DUT, scan chain, JTAG TAP, self-checking testbench, simulated fault campaign | done |
-| 2 | PYNQ-Z1 bitstream, Python tester on the ARM cores (bit-banged JTAG over AXI GPIO), fault injection through a JTAG config register, measured coverage curve | planned |
+| 2a | PYNQ-Z1 bitstream, external JTAG tester (FT4232H + OpenOCD), random patterns vs. reference model on hardware, TCK shmoo | done |
+| 2b | Fault injection through a JTAG config register, measured coverage curve on hardware; tester on the ARM cores (JTAG over AXI GPIO) | planned |
 | 3 | Memory BIST (March C−) for a block RAM, logic BIST with LFSR + MISR | planned |
 | 4 | Gate-level stuck-at fault simulation and patterns from an open-source ATPG tool | planned |
 | 5 | UVM environment (JTAG agent, scoreboard, coverage) | planned |
