@@ -2,12 +2,14 @@
 #
 #   .\run_board.ps1                       program + tests, 200 patterns, SEED 1
 #   .\run_board.ps1 -NoProgram -NPat 2000 -Seed 7 -Khz 5000
+#   .\run_board.ps1 -NoProgram -NFpat 0        skip the fault campaign
 #
 # Needs Vivado (programming over the board's USB-JTAG) and OpenOCD with an
 # FT4232H on the PMOD JTAG pins (see ft4232h.cfg). Log: tester\logs\.
 
 param(
     [int]    $NPat = 200,
+    [int]    $NFpat = 64,
     [int]    $Seed = 1,
     [int]    $Khz  = 1000,
     [switch] $NoProgram,
@@ -47,8 +49,8 @@ $log = Join-Path $logs "hw_tests_$stamp.log"
 Push-Location $PSScriptRoot
 try {
     # OpenOCD logs to stderr; cmd merges both streams into a plain text log.
-    cmd /c "`"$OpenOcd`" -f ft4232h.cfg -c `"set N_PAT $NPat; set SEED $Seed; set KHZ $Khz`" -f mini_ate_tests.tcl > `"$log`" 2>&1"
+    cmd /c "`"$OpenOcd`" -f ft4232h.cfg -c `"set N_PAT $NPat; set N_FPAT $NFpat; set SEED $Seed; set KHZ $Khz`" -f mini_ate_tests.tcl > `"$log`" 2>&1"
 }
 finally { Pop-Location }
-Get-Content $log | Select-String "tap/device found|RESULT|INFO T4|mismatch|MINI_ATE_HW|Error"
+Get-Content $log | Select-String "tap/device found|RESULT|CURVE|INFO T|mismatch|MINI_ATE_HW|Error"
 Write-Host "log: $log"

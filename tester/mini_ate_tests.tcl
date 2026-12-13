@@ -8,20 +8,23 @@
 #   T3  scan chain integrity (flush test, 2 x chain length in one shift)
 #   T4  N_PAT random scan patterns, response vs. an independent reference model
 #   T6  DUT_RESET instruction clears the state register
-#
-# T5 (fault campaign) needs fault injection inside the DUT. In simulation that
-# is fi_pkg; on the FPGA it is not built in yet (roadmap phase 2b).
+#   T7  FI_CFG register write / read back
+#   T5  fault campaign on hardware: every stuck-at fault on the fault-site
+#       nets is switched on through the JTAG instruction FI_CFG, then N_FPAT
+#       random patterns (+ 2 top-up patterns) are applied. Output in the same
+#       FAULT/CURVE format as the simulation, see compare_faults.ps1.
 #
 # The pattern generator is the same xorshift32 as in the testbench, drawn in
 # the same order, so SEED=1 on hardware applies exactly the simulation's
 # patterns.
 #
-#   openocd -f ft4232h.cfg -c "set N_PAT 200; set SEED 1" -f mini_ate_tests.tcl
+#   openocd -f ft4232h.cfg -c "set N_PAT 200; set N_FPAT 64; set SEED 1" -f mini_ate_tests.tcl
 #
 # Result lines start with "RESULT", like in the simulation log.
 
 if {![info exists N_PAT]} { set N_PAT 200 }
 if {![info exists SEED]}  { set SEED 1 }
+if {![info exists N_FPAT]} { set N_FPAT 64 }
 if {![info exists KHZ]}   { set KHZ 1000 }
 adapter speed $KHZ
 
@@ -29,7 +32,7 @@ set TAP mate.tap
 set PI_W 19; set ST_W 29; set PO_W 37
 set L [expr {$PI_W + $ST_W + $PO_W}]
 set IDCODE 0x1a7e0001
-set I_IDCODE 0x1; set I_SCAN 0x2; set I_DUT_RESET 0x3; set I_BYPASS 0xf
+set I_IDCODE 0x1; set I_SCAN 0x2; set I_DUT_RESET 0x3; set I_FI_CFG 0x4; set I_BYPASS 0xf
 
 init
 
@@ -170,31 +173,114 @@ foreach b $p { lappend np [expr {1 - $b}] }
 set o [scan_bits [concat $p $np]]
 result T3 [expr {[lrange $o $L end] eq $p}] "chain flush, length $L:"
 
-# ---- T4 random patterns vs reference model ----------------------------------------
-set pis {}; set sts {}
-for {set k 0} {$k < $N_PAT} {incr k} { lappend pis [rand_pi]; lappend sts [rand_st] }
-set n_bad 0
-set t0 [clock milliseconds]
-for {set k 0} {$k <= $N_PAT} {incr k} {
-    if {$k < $N_PAT} { set pi [lindex $pis $k]; set st [lindex $sts $k] } else { set pi 0; set st 0 }
-    set o [scan_bits [chain_bits 0 $st $pi]]
-    if {$k > 0} {
-        lassign [ref_model $pi_prev $st_prev] st_n po_n
-        lassign [split_resp $o] po_r st_r pi_r
-        if {$po_r != $po_n || $st_r != $st_n || $pi_r != $pi_prev} {
-            incr n_bad
-            if {$n_bad <= 3} {
-                echo [format "  pattern %d mismatch: po %010x/%010x st %08x/%08x pi %05x/%05x (got/exp)" \
-                      [expr {$k - 1}] $po_r $po_n $st_r $st_n $pi_r $pi_prev]
+# ---- pattern application ---------------------------------------------------------
+# Apply a list of patterns (PI values + state). The response of pattern k is
+# unloaded while pattern k+1 is loaded; one extra load unloads the last one.
+# Returns {number of mismatching responses, index of the first one or -1}.
+proc apply_list {pis sts verbose} {
+    set n [llength $pis]
+    set n_bad 0; set first_bad -1
+    for {set k 0} {$k <= $n} {incr k} {
+        if {$k < $n} { set pi [lindex $pis $k]; set st [lindex $sts $k] } else { set pi 0; set st 0 }
+        set o [scan_bits [chain_bits 0 $st $pi]]
+        if {$k > 0} {
+            lassign [ref_model $pi_prev $st_prev] st_n po_n
+            lassign [split_resp $o] po_r st_r pi_r
+            if {$po_r != $po_n || $st_r != $st_n || $pi_r != $pi_prev} {
+                incr n_bad
+                if {$first_bad < 0} { set first_bad [expr {$k - 1}] }
+                if {$verbose && $n_bad <= 3} {
+                    echo [format "  pattern %d mismatch: po %010x/%010x st %08x/%08x pi %05x/%05x (got/exp)" \
+                          [expr {$k - 1}] $po_r $po_n $st_r $st_n $pi_r $pi_prev]
+                }
             }
         }
+        set pi_prev $pi; set st_prev $st
     }
-    set pi_prev $pi; set st_prev $st
+    return [list $n_bad $first_bad]
 }
+
+proc run_patterns {n verbose} {
+    set pis {}; set sts {}
+    for {set k 0} {$k < $n} {incr k} { lappend pis [rand_pi]; lappend sts [rand_st] }
+    return [apply_list $pis $sts $verbose]
+}
+
+# Deterministic top-up patterns for the random-pattern-resistant faults, the
+# same two as in the testbench:
+#   D1: acc = 0, hold                     -> acc_zero must read 1
+#   D2: acc = FFFFF, cnt = 5, mac 255*255 -> carry out of the adder
+proc run_topup {} {
+    return [apply_list [list 0x40000 0x5ffff] [list 0 0x5fffff] 0]
+}
+
+proc set_fault {cfg} {
+    irscan $::TAP $::I_FI_CFG
+    set o [scan_bits [word_bits $cfg 10]]
+    irscan $::TAP $::I_SCAN
+    return [bits_word $o 0 10]
+}
+
+# ---- T4 random patterns vs reference model ----------------------------------------
+irscan $TAP $I_SCAN
+set t0 [clock milliseconds]
+lassign [run_patterns $N_PAT 1] n_bad fb
 set dt [expr {[clock milliseconds] - $t0}]
 result T4 [expr {$n_bad == 0}] "$N_PAT random scan patterns vs reference model: $n_bad mismatches"
 echo [format "INFO T4 %d patterns in %d ms (%.1f patterns/s at adapter speed %s kHz)" \
       $N_PAT $dt [expr {1000.0 * $N_PAT / ($dt > 0 ? $dt : 1)}] $KHZ]
+
+# ---- T7 FI_CFG register write / read back -----------------------------------------
+set cfg [expr {(1 << 9) | (0 << 8) | (3 << 5) | 2}]
+set_fault $cfg
+set back [set_fault 0]
+result T7 [expr {$back == $cfg}] [format "FI_CFG write/read back 0x%03x (expected 0x%03x)" $back $cfg]
+
+# ---- T5 fault campaign on hardware ---------------------------------------------------
+# Every stuck-at fault on the fault-site nets is switched on through FI_CFG,
+# then the same N_FPAT random patterns are applied as in the testbench.
+if {$N_FPAT > 0} {
+    set sites  {FI_PROD FI_SUM FI_CNTINC FI_OPDEC FI_ZERO}
+    set widths {16 21 8 4 1}
+    set n_faults 0; set n_det 0; set n_top 0; set n_red 0
+    set det_at {}
+    set t0 [clock milliseconds]
+    for {set s 0} {$s < 5} {incr s} {
+        for {set bt 0} {$bt < [lindex $widths $s]} {incr bt} {
+            for {set v 0} {$v < 2} {incr v} {
+                set_fault [expr {(1 << 9) | ($v << 8) | ($s << 5) | $bt}]
+                set ::rng_s [expr {(($SEED ^ 0x5a5a1234) | 1) & 0xffffffff}]
+                lassign [run_patterns $N_FPAT 0] nb fb
+                incr n_faults
+                set how random
+                if {$nb > 0} { incr n_det } else {
+                    lassign [run_topup] nb2 fb2
+                    if {$nb2 > 0} { incr n_top; set how topup } else { set how undetected }
+                }
+                if {$s == 3 && $bt == 0} { incr n_red; append how _redundant }
+                lappend det_at $fb
+                echo [format "FAULT %s,%d,sa%d,%s,%d" [lindex $sites $s] $bt $v $how $fb]
+            }
+        }
+    }
+    set_fault 0
+    set dt [expr {[clock milliseconds] - $t0}]
+    echo [format "RESULT T5 fault campaign: %d stuck-at faults, %d detected with %d random patterns -> coverage %.1f %%" \
+          $n_faults $n_det $N_FPAT [expr {100.0 * $n_det / $n_faults}]]
+    echo [format "RESULT T5 + 2 deterministic top-up patterns: %d more detected -> %.1f %% of all, %.1f %% of %d testable (%d redundant)" \
+          $n_top [expr {100.0 * ($n_det + $n_top) / $n_faults}] \
+          [expr {100.0 * ($n_det + $n_top) / ($n_faults - $n_red)}] [expr {$n_faults - $n_red}] $n_red]
+    foreach cp {1 2 4 8 16 32 64 128 256} {
+        if {$cp > $N_FPAT} break
+        set c 0
+        foreach f $det_at { if {$f >= 0 && $f < $cp} { incr c } }
+        echo [format "CURVE %d patterns: %.1f %%" $cp [expr {100.0 * $c / $n_faults}]]
+    }
+    echo [format "INFO T5 campaign took %d ms" $dt]
+    # The DUT must be fault-free again
+    lassign [run_patterns 50 1] nb fb
+    result T5 [expr {$nb == 0}] "fault switched off again, 50 patterns: $nb mismatches"
+}
 
 # ---- T6 DUT_RESET -----------------------------------------------------------------
 irscan $TAP $I_SCAN

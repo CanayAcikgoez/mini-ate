@@ -14,6 +14,8 @@
 //       (fi_pkg), N_FPAT random patterns each -> fault coverage, and the
 //       pattern index of first detection (coverage curve)
 //   T6  DUT_RESET instruction clears the state register
+//   T7  the T5 campaign again, with every fault set over JTAG (FI_CFG, the
+//       hardware injector): each fault must give the same result as in T5
 //
 // Plusargs: +N_PAT=<n> (default 200), +N_FPAT=<n> (default 64), +SEED=<n>
 // Result lines start with "RESULT", the coverage curve with "CURVE",
@@ -29,7 +31,8 @@ module tb_ate_top;
   localparam logic [31:0] IDCODE = 32'h1A7E_0001;
 
   localparam logic [3:0] I_IDCODE = 4'b0001, I_SCAN = 4'b0010,
-                         I_DUT_RESET = 4'b0011, I_BYPASS = 4'b1111;
+                         I_DUT_RESET = 4'b0011, I_FI_CFG = 4'b0100,
+                         I_BYPASS = 4'b1111;
 
   // ---- DUT ---------------------------------------------------------------------
   logic tck = 0, tms = 1, tdi = 0, trst_n = 0;
@@ -39,6 +42,11 @@ module tb_ate_top;
 
   int errors = 0;
   int unsigned seed;
+
+  // T5 result per fault (class without the "_redundant" suffix, first
+  // detecting pattern), for the comparison in T7
+  string t5_how [$];
+  int    t5_fb  [$];
 
   // xorshift32 (Marsaglia). Own generator instead of $urandom: XSim does not
   // support seeding $urandom, and the Python tester on the PYNQ can produce
@@ -277,6 +285,8 @@ module tb_ate_top;
               if (nb2 > 0) begin n_det_top++; how = "topup"; end
               else how = "undetected";
             end
+            t5_how.push_back(how);
+            t5_fb.push_back(fb);
             // FI_OPDEC bit 0 (hold decode) drives no logic: redundant, untestable
             if (site == FI_OPDEC && bt == 0) begin n_redundant++; how = {how, "_redundant"}; end
             det_at.push_back(fb);
@@ -297,6 +307,56 @@ module tb_ate_top;
         foreach (det_at[j]) if (det_at[j] >= 0 && det_at[j] < curve_pts[i]) c++;
         $display("CURVE %0d patterns: %0.1f %%", curve_pts[i], 100.0 * c / n_faults);
       end
+    end
+
+    // T7 ----------------------------------------------------------------------
+    // The same fault campaign, but every fault is set through the JTAG
+    // instruction FI_CFG (the hardware injector in mac8_core), exactly as the
+    // FPGA tester does it. Each fault must give the same result as with fi_pkg.
+    begin
+      int idx, n_agree, n_faults7, nb2, fb2;
+      logic [MAXL-1:0] d2, o2;
+      logic [9:0] cfg;
+      string how7;
+      fi_clear();
+      idx = 0; n_agree = 0; n_faults7 = 0;
+      // write/read back
+      cfg = {1'b1, 1'b0, 3'd3, 5'd2};
+      d2 = '0; d2[9:0] = cfg;
+      shift_ir(I_FI_CFG);
+      shift_dr(10, d2, o2);
+      shift_dr(10, '0, o2);                     // reads cfg back, writes 0
+      $display("RESULT T7 FI_CFG write/read back 0x%03h (expected 0x%03h) %s", o2[9:0], cfg,
+               o2[9:0] == cfg ? "PASS" : "FAIL");
+      if (o2[9:0] != cfg) errors++;
+      for (int s = 0; s < FI_NUM_SITES; s++) begin
+        for (int bt = 0; bt < FI_WIDTH[s]; bt++) begin
+          for (int v = 0; v < 2; v++) begin
+            cfg = {1'b1, v[0], 3'(s), 5'(bt)};
+            d2 = '0; d2[9:0] = cfg;
+            shift_ir(I_FI_CFG);
+            shift_dr(10, d2, o2);
+            shift_ir(I_SCAN);
+            rng_s = (seed ^ 32'h5A5A_1234) | 32'h1;
+            run_patterns(n_fpat, nb, fb, 1'b0);
+            how7 = "random";
+            if (nb == 0) begin
+              run_topup(nb2, fb2);
+              how7 = (nb2 > 0) ? "topup" : "undetected";
+            end
+            n_faults7++;
+            if (how7 == t5_how[idx] && fb == t5_fb[idx]) n_agree++;
+            else $display("  T7 fault %0d: JTAG %s/%0d, fi_pkg %s/%0d", idx, how7, fb,
+                          t5_how[idx], t5_fb[idx]);
+            idx++;
+          end
+        end
+      end
+      shift_ir(I_FI_CFG);
+      shift_dr(10, '0, o2);                     // fault off
+      $display("RESULT T7 JTAG fault injection: %0d of %0d faults give the same result as fi_pkg %s",
+               n_agree, n_faults7, n_agree == n_faults7 ? "PASS" : "FAIL");
+      if (n_agree != n_faults7) errors++;
     end
 
     // T6 ----------------------------------------------------------------------

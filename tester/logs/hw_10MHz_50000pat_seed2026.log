@@ -11,7 +11,8 @@ RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
 RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
 RESULT T3 chain flush, length 85: PASS
 RESULT T4 50000 random scan patterns vs reference model: 0 mismatches PASS
-INFO T4 50000 patterns in 9617 ms (5199.1 patterns/s at adapter speed 10000 kHz)
+INFO T4 50000 patterns in 9492 ms (5267.6 patterns/s at adapter speed 10000 kHz)
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
 RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
 MINI_ATE_HW: ALL TESTS PASSED (0 errors)
 shutdown command invoked

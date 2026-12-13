@@ -1,0 +1,135 @@
+﻿
+****** xsim v2026.1 (64-bit)
+  **** SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
+  **** IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
+  **** SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
+  **** Start of session at: Sun Dec 13 17:53:02 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_ate_top_snap/xsim_script.tcl
+# xsim {tb_ate_top_snap} -testplusarg N_FPAT=256 -testplusarg SEED=7 -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
+RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
+RESULT T3 chain flush, length 85: PASS
+RESULT T4 200 random scan patterns vs reference model: 0 mismatches PASS
+FAULT FI_PROD,0,sa0,random,0
+FAULT FI_PROD,0,sa1,random,2
+FAULT FI_PROD,1,sa0,random,1
+FAULT FI_PROD,1,sa1,random,0
+FAULT FI_PROD,2,sa0,random,0
+FAULT FI_PROD,2,sa1,random,7
+FAULT FI_PROD,3,sa0,random,1
+FAULT FI_PROD,3,sa1,random,0
+FAULT FI_PROD,4,sa0,random,0
+FAULT FI_PROD,4,sa1,random,3
+FAULT FI_PROD,5,sa0,random,0
+FAULT FI_PROD,5,sa1,random,3
+FAULT FI_PROD,6,sa0,random,0
+FAULT FI_PROD,6,sa1,random,1
+FAULT FI_PROD,7,sa0,random,2
+FAULT FI_PROD,7,sa1,random,0
+FAULT FI_PROD,8,sa0,random,0
+FAULT FI_PROD,8,sa1,random,2
+FAULT FI_PROD,9,sa0,random,3
+FAULT FI_PROD,9,sa1,random,0
+FAULT FI_PROD,10,sa0,random,1
+FAULT FI_PROD,10,sa1,random,0
+FAULT FI_PROD,11,sa0,random,4
+FAULT FI_PROD,11,sa1,random,0
+FAULT FI_PROD,12,sa0,random,0
+FAULT FI_PROD,12,sa1,random,1
+FAULT FI_PROD,13,sa0,random,0
+FAULT FI_PROD,13,sa1,random,3
+FAULT FI_PROD,14,sa0,random,0
+FAULT FI_PROD,14,sa1,random,1
+FAULT FI_PROD,15,sa0,random,1
+FAULT FI_PROD,15,sa1,random,0
+FAULT FI_SUM,0,sa0,random,2
+FAULT FI_SUM,0,sa1,random,30
+FAULT FI_SUM,1,sa0,random,15
+FAULT FI_SUM,1,sa1,random,2
+FAULT FI_SUM,2,sa0,random,2
+FAULT FI_SUM,2,sa1,random,15
+FAULT FI_SUM,3,sa0,random,3
+FAULT FI_SUM,3,sa1,random,2
+FAULT FI_SUM,4,sa0,random,2
+FAULT FI_SUM,4,sa1,random,10
+FAULT FI_SUM,5,sa0,random,2
+FAULT FI_SUM,5,sa1,random,3
+FAULT FI_SUM,6,sa0,random,2
+FAULT FI_SUM,6,sa1,random,3
+FAULT FI_SUM,7,sa0,random,2
+FAULT FI_SUM,7,sa1,random,3
+FAULT FI_SUM,8,sa0,random,2
+FAULT FI_SUM,8,sa1,random,3
+FAULT FI_SUM,9,sa0,random,23
+FAULT FI_SUM,9,sa1,random,2
+FAULT FI_SUM,10,sa0,random,2
+FAULT FI_SUM,10,sa1,random,3
+FAULT FI_SUM,11,sa0,random,2
+FAULT FI_SUM,11,sa1,random,3
+FAULT FI_SUM,12,sa0,random,2
+FAULT FI_SUM,12,sa1,random,15
+FAULT FI_SUM,13,sa0,random,2
+FAULT FI_SUM,13,sa1,random,3
+FAULT FI_SUM,14,sa0,random,10
+FAULT FI_SUM,14,sa1,random,2
+FAULT FI_SUM,15,sa0,random,3
+FAULT FI_SUM,15,sa1,random,2
+FAULT FI_SUM,16,sa0,random,3
+FAULT FI_SUM,16,sa1,random,2
+FAULT FI_SUM,17,sa0,random,3
+FAULT FI_SUM,17,sa1,random,2
+FAULT FI_SUM,18,sa0,random,10
+FAULT FI_SUM,18,sa1,random,2
+FAULT FI_SUM,19,sa0,random,2
+FAULT FI_SUM,19,sa1,random,3
+FAULT FI_SUM,20,sa0,topup,-1
+FAULT FI_SUM,20,sa1,random,3
+FAULT FI_CNTINC,0,sa0,random,2
+FAULT FI_CNTINC,0,sa1,random,15
+FAULT FI_CNTINC,1,sa0,random,10
+FAULT FI_CNTINC,1,sa1,random,2
+FAULT FI_CNTINC,2,sa0,random,2
+FAULT FI_CNTINC,2,sa1,random,10
+FAULT FI_CNTINC,3,sa0,random,2
+FAULT FI_CNTINC,3,sa1,random,3
+FAULT FI_CNTINC,4,sa0,random,3
+FAULT FI_CNTINC,4,sa1,random,2
+FAULT FI_CNTINC,5,sa0,random,15
+FAULT FI_CNTINC,5,sa1,random,2
+FAULT FI_CNTINC,6,sa0,random,2
+FAULT FI_CNTINC,6,sa1,random,23
+FAULT FI_CNTINC,7,sa0,random,2
+FAULT FI_CNTINC,7,sa1,random,10
+FAULT FI_OPDEC,0,sa0,undetected_redundant,-1
+FAULT FI_OPDEC,0,sa1,undetected_redundant,-1
+FAULT FI_OPDEC,1,sa0,random,2
+FAULT FI_OPDEC,1,sa1,random,0
+FAULT FI_OPDEC,2,sa0,random,4
+FAULT FI_OPDEC,2,sa1,random,0
+FAULT FI_OPDEC,3,sa0,random,0
+FAULT FI_OPDEC,3,sa1,random,1
+FAULT FI_ZERO,0,sa0,topup,-1
+FAULT FI_ZERO,0,sa1,random,0
+RESULT T5 fault campaign: 100 stuck-at faults, 96 detected with 256 random patterns -> coverage 96.0 %
+RESULT T5 + 2 deterministic top-up patterns: 2 more detected -> 98.0 % of all, 100.0 % of 98 testable (2 redundant)
+CURVE 1 patterns: 20.0 %
+CURVE 2 patterns: 28.0 %
+CURVE 4 patterns: 79.0 %
+CURVE 8 patterns: 82.0 %
+CURVE 16 patterns: 93.0 %
+CURVE 32 patterns: 96.0 %
+CURVE 64 patterns: 96.0 %
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
+RESULT T7 JTAG fault injection: 100 of 100 faults give the same result as fi_pkg PASS
+RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
+TB_ATE_TOP: ALL TESTS PASSED (0 errors)
+$finish called at time : 93006080 ns : File "tb/tb_ate_top.sv" Line 381
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:14 . Memory (MB): peak = 230.328 ; gain = 0.000
+exit
+INFO: xsimkernel Simulation Memory Usage: 22020 KB (Peak: 22020 KB), Simulation CPU Usage: 13421 ms
+INFO: [Common 17-206] Exiting xsim at Sun Dec 13 17:53:19 2026...

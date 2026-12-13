@@ -3,7 +3,7 @@
   **** SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
   **** IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
   **** SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
-  **** Start of session at: Sun Dec 13 16:45:01 2026
+  **** Start of session at: Sun Dec 13 17:53:56 2026
     ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
     ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
 
@@ -124,8 +124,10 @@ CURVE 8 patterns: 67.0 %
 CURVE 16 patterns: 95.0 %
 CURVE 32 patterns: 96.0 %
 CURVE 64 patterns: 96.0 %
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
+RESULT T7 JTAG fault injection: 100 of 100 faults give the same result as fi_pkg PASS
 RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
 TB_ATE_TOP: ALL TESTS PASSED (0 errors)
-$finish called at time : 12093180 ns : File "tb/tb_ate_top.sv" Line 321
+$finish called at time : 23886080 ns : File "tb/tb_ate_top.sv" Line 381
 exit
-INFO: [Common 17-206] Exiting xsim at Sun Dec 13 16:45:05 2026...
+INFO: [Common 17-206] Exiting xsim at Sun Dec 13 17:54:01 2026...

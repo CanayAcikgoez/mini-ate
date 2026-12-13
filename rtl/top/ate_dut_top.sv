@@ -8,6 +8,10 @@
 //   0001 IDCODE     32-bit ID register (selected after reset)
 //   0010 SCAN       test chain: PI cells -> DUT scan chain -> PO cells
 //   0011 DUT_RESET  holds the DUT state register in reset while active
+//   0100 FI_CFG     10-bit fault injection register {en, value, site[2:0], bit[4:0]}
+//                   Capture-DR reads the active setting, Update-DR applies the
+//                   shifted one. Cleared by TRST# and Test-Logic-Reset, so a
+//                   TAP reset always returns to the fault-free DUT.
 //   1111 BYPASS     1-bit bypass register
 //   others          behave like BYPASS
 //
@@ -45,6 +49,7 @@ module ate_dut_top #(
   localparam logic [3:0] I_IDCODE    = 4'b0001;
   localparam logic [3:0] I_SCAN      = 4'b0010;
   localparam logic [3:0] I_DUT_RESET = 4'b0011;
+  localparam logic [3:0] I_FI_CFG    = 4'b0100;
   localparam logic [3:0] I_BYPASS    = 4'b1111;
 
   // ---- TAP -------------------------------------------------------------------
@@ -68,10 +73,27 @@ module ate_dut_top #(
     .state_o      (tap_state)
   );
 
-  logic sel_idcode, sel_scan, sel_dutrst;
+  logic sel_idcode, sel_scan, sel_dutrst, sel_fi;
   assign sel_idcode = (ir == I_IDCODE);
   assign sel_scan   = (ir == I_SCAN);
   assign sel_dutrst = (ir == I_DUT_RESET);
+  assign sel_fi     = (ir == I_FI_CFG);
+
+  // ---- FI_CFG: fault injection register ------------------------------------
+  logic [9:0] fi_sr_q;    // shift stage
+  logic [9:0] fi_cfg_q;   // active setting (update stage)
+  always_ff @(posedge tck or negedge trst_n) begin
+    if (!trst_n) begin
+      fi_sr_q  <= '0;
+      fi_cfg_q <= '0;
+    end else if (tlr) begin
+      fi_cfg_q <= '0;
+    end else if (sel_fi) begin
+      if (capture_dr)     fi_sr_q  <= fi_cfg_q;
+      else if (shift_dr)  fi_sr_q  <= {tdi, fi_sr_q[9:1]};
+      else if (update_dr) fi_cfg_q <= fi_sr_q;
+    end
+  end
 
   // ---- BYPASS ----------------------------------------------------------------
   logic bypass_q;
@@ -115,6 +137,7 @@ module ate_dut_top #(
     .si      (pi_cells_q[PI_W-1]),
     .so      (dut_so),
     .pi_i    (pi_cells_q),
+    .fi_cfg_i(fi_cfg_q),
     .po_o    (dut_po),
     .state_o (dut_state)
   );
@@ -129,6 +152,7 @@ module ate_dut_top #(
   always_comb begin
     if (sel_idcode)    dr_so = id_q[0];
     else if (sel_scan) dr_so = po_cells_q[PO_W-1];
+    else if (sel_fi)   dr_so = fi_sr_q[0];
     else               dr_so = bypass_q;      // BYPASS, DUT_RESET, unknown
   end
 

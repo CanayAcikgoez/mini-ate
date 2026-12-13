@@ -28,6 +28,7 @@ module mac8_core
 ) (
   input  logic [PI_W-1:0] pi_i,
   input  logic [ST_W-1:0] state_q_i,
+  input  logic [9:0]      fi_cfg_i,    // hardware fault injection, 0 = none (see below)
   output logic [ST_W-1:0] state_d_o,
   output logic [PO_W-1:0] po_o
 );
@@ -50,37 +51,54 @@ module mac8_core
   logic [3:0]  opdec;     // {clr, load, mac, hold}
   logic        acc_zero;
 
-`ifdef SYNTHESIS
-  assign prod     = a * b;
-  assign sum      = {1'b0, acc_q} + {5'b0, prod};
-  assign cnt_inc  = cnt_q + 8'd1;
-  assign opdec    = !en          ? 4'b0001 :
-                    (op == 2'b01) ? 4'b0010 :
-                    (op == 2'b10) ? 4'b0100 :
-                    (op == 2'b11) ? 4'b1000 : 4'b0001;
-  assign acc_zero = (acc_q == 20'd0);
-`else
-  // Same logic, every net routed through the fault injector.
-  import fi_pkg::*;
+  // Hardware fault injection (also in synthesis): the tester writes
+  // fi_cfg_i = {en, value, site[2:0], bit[4:0]} through the JTAG instruction
+  // FI_CFG. With en = 1, bit 'bit' of fault-site net 'site' is forced to
+  // 'value' (stuck-at). Site numbers are the same as fi_pkg::fi_site_e.
+  // With fi_cfg_i = 0 every net passes unchanged.
+  function automatic logic [31:0] hw_fi(input logic [31:0] v, input logic [2:0] site,
+                                        input logic [9:0] cfg);
+    logic [31:0] r;
+    r = v;
+    if (cfg[9] && cfg[7:5] == site) r[cfg[4:0]] = cfg[8];
+    return r;
+  endfunction
+
   logic [31:0] prod_w, sum_w, cnt_w, opdec_w, zero_w;
+
+`ifdef SYNTHESIS
+  always_comb begin
+    prod_w  = hw_fi(32'(16'(a) * 16'(b)), 3'd0, fi_cfg_i);
+    sum_w   = hw_fi(32'({1'b0, acc_q} + {5'b0, prod_w[15:0]}), 3'd1, fi_cfg_i);
+    cnt_w   = hw_fi(32'(cnt_q + 8'd1), 3'd2, fi_cfg_i);
+    opdec_w = hw_fi(32'(!en          ? 4'b0001 :
+                        (op == 2'b01) ? 4'b0010 :
+                        (op == 2'b10) ? 4'b0100 :
+                        (op == 2'b11) ? 4'b1000 : 4'b0001), 3'd3, fi_cfg_i);
+    zero_w  = hw_fi(32'(acc_q == 20'd0), 3'd4, fi_cfg_i);
+  end
+`else
+  // Simulation: the same nets additionally pass the simulation-only
+  // injector fi_pkg, which the testbench sets directly (no JTAG needed).
+  import fi_pkg::*;
   always_comb begin
     // 16'() first: inside a cast the product is self-determined, a*b alone
     // would be cut to 8 bit.
-    prod_w  = fi(32'(16'(a) * 16'(b)), FI_PROD);
-    sum_w   = fi(32'({1'b0, acc_q} + {5'b0, prod_w[15:0]}), FI_SUM);
-    cnt_w   = fi(32'(cnt_q + 8'd1), FI_CNTINC);
-    opdec_w = fi(32'(!en          ? 4'b0001 :
-                     (op == 2'b01) ? 4'b0010 :
-                     (op == 2'b10) ? 4'b0100 :
-                     (op == 2'b11) ? 4'b1000 : 4'b0001), FI_OPDEC);
-    zero_w  = fi(32'(acc_q == 20'd0), FI_ZERO);
+    prod_w  = fi(hw_fi(32'(16'(a) * 16'(b)), 3'd0, fi_cfg_i), FI_PROD);
+    sum_w   = fi(hw_fi(32'({1'b0, acc_q} + {5'b0, prod_w[15:0]}), 3'd1, fi_cfg_i), FI_SUM);
+    cnt_w   = fi(hw_fi(32'(cnt_q + 8'd1), 3'd2, fi_cfg_i), FI_CNTINC);
+    opdec_w = fi(hw_fi(32'(!en          ? 4'b0001 :
+                           (op == 2'b01) ? 4'b0010 :
+                           (op == 2'b10) ? 4'b0100 :
+                           (op == 2'b11) ? 4'b1000 : 4'b0001), 3'd3, fi_cfg_i), FI_OPDEC);
+    zero_w  = fi(hw_fi(32'(acc_q == 20'd0), 3'd4, fi_cfg_i), FI_ZERO);
   end
+`endif
   assign prod     = prod_w[15:0];
   assign sum      = sum_w[20:0];
   assign cnt_inc  = cnt_w[7:0];
   assign opdec    = opdec_w[3:0];
   assign acc_zero = zero_w[0];
-`endif
 
   // ---- next state -----------------------------------------------------------
   logic [19:0] acc_d;

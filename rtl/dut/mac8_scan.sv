@@ -23,6 +23,7 @@ module mac8_scan #(
   input  logic            si,        // scan in
   output logic            so,        // scan out
   input  logic [PI_W-1:0] pi_i,
+  input  logic [9:0]      fi_cfg_i,  // hardware fault injection (mac8_core), 0 = none
   output logic [PO_W-1:0] po_o,
   output logic [ST_W-1:0] state_o    // for debug / the testbench only
 );
@@ -32,6 +33,7 @@ module mac8_scan #(
   mac8_core u_core (
     .pi_i      (pi_i),
     .state_q_i (state_q),
+    .fi_cfg_i  (fi_cfg_i),
     .state_d_o (state_d),
     .po_o      (po_o)
   );

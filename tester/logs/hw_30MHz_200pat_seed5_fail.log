@@ -16,10 +16,11 @@ RESULT T1 IDCODE read 0x34fc0003 (expected 0x1a7e0001) FAIL
 RESULT T2 BYPASS: out[32:1] 0x81ffdc22, out[0] 0 FAIL
 RESULT T3 chain flush, length 85: FAIL
   pattern 0 mismatch: po 01fc1f9edb/03d81f3db7 st 14ffbdff/0ddf3db7 pi 6e7a3/4eb43 (got/exp)
-  pattern 1 mismatch: po 042644c6c2/086c89ad85 st 1bccddc1/1699ad85 pi 6dce1/498e3 (got/exp)
+  pattern 1 mismatch: po 042644c6c2/086c89ad85 st 1bccddc0/1699ad85 pi 6dc61/498e3 (got/exp)
   pattern 2 mismatch: po 00e1e5e2fc/01e3ebe5d9 st 10080f1f/00101e3e pi 35f39/69e31 (got/exp)
 RESULT T4 200 random scan patterns vs reference model: 200 mismatches FAIL
-INFO T4 200 patterns in 31 ms (6451.6 patterns/s at adapter speed 30000 kHz)
+INFO T4 200 patterns in 32 ms (6250.0 patterns/s at adapter speed 30000 kHz)
+RESULT T7 FI_CFG write/read back 0x2c4 (expected 0x262) FAIL
 RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
-MINI_ATE_HW: FAILED (4 errors)
+MINI_ATE_HW: FAILED (5 errors)
 shutdown command invoked

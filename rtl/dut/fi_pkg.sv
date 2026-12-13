@@ -5,8 +5,8 @@
 // The testbench selects ONE fault at a time (site, bit, stuck value). With no
 // fault selected (fi_site = -1) fi() returns its input unchanged.
 //
-// In synthesis (SYNTHESIS defined) the whole mechanism is absent: mac8_core
-// connects the nets directly.
+// In synthesis (SYNTHESIS defined) fi_pkg is absent. The hardware has its own
+// injector driven over JTAG (instruction FI_CFG, see mac8_core.sv).
 // -----------------------------------------------------------------------------
 package fi_pkg;
 

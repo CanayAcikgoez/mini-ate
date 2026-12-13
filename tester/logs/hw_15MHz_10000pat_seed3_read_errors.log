@@ -13,8 +13,9 @@ RESULT T3 chain flush, length 85: PASS
   pattern 16 mismatch: po 049e365b7f/049e365b7f st 13d65b7f/13d65b7f pi 361e3/361c3 (got/exp)
   pattern 32 mismatch: po 02e50cb78b/02e50cb78b st 17fce5db/17fce5db pi 5ff30/5f730 (got/exp)
   pattern 58 mismatch: po 0558e52359/0558e52359 st 045578e7/045578e7 pi 55fe9/55ee9 (got/exp)
-RESULT T4 10000 random scan patterns vs reference model: 196 mismatches FAIL
-INFO T4 10000 patterns in 1838 ms (5440.7 patterns/s at adapter speed 15000 kHz)
+RESULT T4 10000 random scan patterns vs reference model: 232 mismatches FAIL
+INFO T4 10000 patterns in 1945 ms (5141.4 patterns/s at adapter speed 15000 kHz)
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
 RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
 MINI_ATE_HW: FAILED (1 errors)
 shutdown command invoked
