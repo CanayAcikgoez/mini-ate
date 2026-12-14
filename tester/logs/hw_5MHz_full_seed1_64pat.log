@@ -1,0 +1,270 @@
+xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:44)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+1
+Info : clock speed 5000 kHz
+Info : JTAG tap: mate.tap tap/device found: 0x1a7e0001 (mfg: 0x000 (<invalid>), part: 0xa7e0, ver: 0x1)
+Warn : gdb services need one or more targets defined
+RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
+RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
+RESULT T3 chain flush, length 85: PASS
+RESULT T4 200 random scan patterns vs reference model: 0 mismatches PASS
+INFO T4 200 patterns in 34 ms (5882.4 patterns/s at adapter speed 5000 kHz)
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
+FAULT FI_PROD,0,sa0,random,0
+FAULT FI_PROD,0,sa1,random,1
+FAULT FI_PROD,1,sa0,random,0
+FAULT FI_PROD,1,sa1,random,2
+FAULT FI_PROD,2,sa0,random,2
+FAULT FI_PROD,2,sa1,random,0
+FAULT FI_PROD,3,sa0,random,2
+FAULT FI_PROD,3,sa1,random,0
+FAULT FI_PROD,4,sa0,random,4
+FAULT FI_PROD,4,sa1,random,0
+FAULT FI_PROD,5,sa0,random,1
+FAULT FI_PROD,5,sa1,random,0
+FAULT FI_PROD,6,sa0,random,3
+FAULT FI_PROD,6,sa1,random,0
+FAULT FI_PROD,7,sa0,random,2
+FAULT FI_PROD,7,sa1,random,0
+FAULT FI_PROD,8,sa0,random,0
+FAULT FI_PROD,8,sa1,random,2
+FAULT FI_PROD,9,sa0,random,0
+FAULT FI_PROD,9,sa1,random,1
+FAULT FI_PROD,10,sa0,random,1
+FAULT FI_PROD,10,sa1,random,0
+FAULT FI_PROD,11,sa0,random,0
+FAULT FI_PROD,11,sa1,random,4
+FAULT FI_PROD,12,sa0,random,3
+FAULT FI_PROD,12,sa1,random,0
+FAULT FI_PROD,13,sa0,random,0
+FAULT FI_PROD,13,sa1,random,2
+FAULT FI_PROD,14,sa0,random,1
+FAULT FI_PROD,14,sa1,random,0
+FAULT FI_PROD,15,sa0,random,6
+FAULT FI_PROD,15,sa1,random,0
+FAULT FI_SUM,0,sa0,random,9
+FAULT FI_SUM,0,sa1,random,6
+FAULT FI_SUM,1,sa0,random,9
+FAULT FI_SUM,1,sa1,random,6
+FAULT FI_SUM,2,sa0,random,6
+FAULT FI_SUM,2,sa1,random,9
+FAULT FI_SUM,3,sa0,random,9
+FAULT FI_SUM,3,sa1,random,6
+FAULT FI_SUM,4,sa0,random,9
+FAULT FI_SUM,4,sa1,random,6
+FAULT FI_SUM,5,sa0,random,6
+FAULT FI_SUM,5,sa1,random,11
+FAULT FI_SUM,6,sa0,random,11
+FAULT FI_SUM,6,sa1,random,6
+FAULT FI_SUM,7,sa0,random,11
+FAULT FI_SUM,7,sa1,random,6
+FAULT FI_SUM,8,sa0,random,9
+FAULT FI_SUM,8,sa1,random,6
+FAULT FI_SUM,9,sa0,random,9
+FAULT FI_SUM,9,sa1,random,6
+FAULT FI_SUM,10,sa0,random,9
+FAULT FI_SUM,10,sa1,random,6
+FAULT FI_SUM,11,sa0,random,6
+FAULT FI_SUM,11,sa1,random,9
+FAULT FI_SUM,12,sa0,random,9
+FAULT FI_SUM,12,sa1,random,6
+FAULT FI_SUM,13,sa0,random,6
+FAULT FI_SUM,13,sa1,random,9
+FAULT FI_SUM,14,sa0,random,6
+FAULT FI_SUM,14,sa1,random,15
+FAULT FI_SUM,15,sa0,random,6
+FAULT FI_SUM,15,sa1,random,11
+FAULT FI_SUM,16,sa0,random,6
+FAULT FI_SUM,16,sa1,random,21
+FAULT FI_SUM,17,sa0,random,13
+FAULT FI_SUM,17,sa1,random,6
+FAULT FI_SUM,18,sa0,random,11
+FAULT FI_SUM,18,sa1,random,6
+FAULT FI_SUM,19,sa0,random,11
+FAULT FI_SUM,19,sa1,random,6
+FAULT FI_SUM,20,sa0,topup,-1
+FAULT FI_SUM,20,sa1,random,9
+FAULT FI_CNTINC,0,sa0,random,9
+FAULT FI_CNTINC,0,sa1,random,6
+FAULT FI_CNTINC,1,sa0,random,13
+FAULT FI_CNTINC,1,sa1,random,6
+FAULT FI_CNTINC,2,sa0,random,15
+FAULT FI_CNTINC,2,sa1,random,6
+FAULT FI_CNTINC,3,sa0,random,6
+FAULT FI_CNTINC,3,sa1,random,9
+FAULT FI_CNTINC,4,sa0,random,9
+FAULT FI_CNTINC,4,sa1,random,6
+FAULT FI_CNTINC,5,sa0,random,13
+FAULT FI_CNTINC,5,sa1,random,6
+FAULT FI_CNTINC,6,sa0,random,6
+FAULT FI_CNTINC,6,sa1,random,11
+FAULT FI_CNTINC,7,sa0,random,9
+FAULT FI_CNTINC,7,sa1,random,6
+FAULT FI_OPDEC,0,sa0,undetected_redundant,-1
+FAULT FI_OPDEC,0,sa1,undetected_redundant,-1
+FAULT FI_OPDEC,1,sa0,random,6
+FAULT FI_OPDEC,1,sa1,random,0
+FAULT FI_OPDEC,2,sa0,random,1
+FAULT FI_OPDEC,2,sa1,random,0
+FAULT FI_OPDEC,3,sa0,random,0
+FAULT FI_OPDEC,3,sa1,random,2
+FAULT FI_ZERO,0,sa0,topup,-1
+FAULT FI_ZERO,0,sa1,random,0
+RESULT T5 fault campaign: 100 stuck-at faults, 96 detected with 64 random patterns -> coverage 96.0 %
+RESULT T5 + 2 deterministic top-up patterns: 2 more detected -> 98.0 % of all, 100.0 % of 98 testable (2 redundant)
+CURVE 1 patterns: 20.0 %
+CURVE 2 patterns: 26.0 %
+CURVE 4 patterns: 35.0 %
+CURVE 8 patterns: 67.0 %
+CURVE 16 patterns: 95.0 %
+CURVE 32 patterns: 96.0 %
+CURVE 64 patterns: 96.0 %
+INFO T5 campaign took 1107 ms
+RESULT T5 fault switched off again, 50 patterns: 0 mismatches PASS
+RESULT T8 MATS+ fault-free: done 1 fail 0 PASS
+RESULT T8 MARCH_C- fault-free: done 1 fail 0 PASS
+RESULT T8 MSCAN fault-free: done 1 fail 0 PASS
+RESULT T8 MFI_CFG write/read back 0xe463c5 (expected 0xe463c5) PASS
+MFAULT SAF0_17.3,MATS+,detected,elem2,addr17,nfail1
+MFAULT SAF0_17.3,MARCH_C-,detected,elem2,addr17,nfail2
+MFAULT SAF0_17.3,MSCAN,detected,elem3,addr17,nfail1
+MFAULT SAF1_200.15,MATS+,detected,elem1,addr200,nfail1
+MFAULT SAF1_200.15,MARCH_C-,detected,elem1,addr200,nfail3
+MFAULT SAF1_200.15,MSCAN,detected,elem1,addr200,nfail1
+MFAULT TF_UP_5.0,MATS+,detected,elem2,addr5,nfail1
+MFAULT TF_UP_5.0,MARCH_C-,detected,elem2,addr5,nfail2
+MFAULT TF_UP_5.0,MSCAN,detected,elem3,addr5,nfail1
+MFAULT TF_DOWN_99.7,MATS+,escaped,elem0,addr0,nfail0
+MFAULT TF_DOWN_99.7,MARCH_C-,detected,elem3,addr99,nfail2
+MFAULT TF_DOWN_99.7,MSCAN,escaped,elem0,addr0,nfail0
+MFAULT AF_10to20,MATS+,detected,elem1,addr20,nfail2
+MFAULT AF_10to20,MARCH_C-,detected,elem1,addr20,nfail4
+MFAULT AF_10to20,MSCAN,escaped,elem0,addr0,nfail0
+MFAULT AF_200to50,MATS+,detected,elem1,addr200,nfail2
+MFAULT AF_200to50,MARCH_C-,detected,elem1,addr200,nfail4
+MFAULT AF_200to50,MSCAN,escaped,elem0,addr0,nfail0
+MFAULT CF_UP_30to40.2,MATS+,detected,elem1,addr40,nfail1
+MFAULT CF_UP_30to40.2,MARCH_C-,detected,elem1,addr40,nfail2
+MFAULT CF_UP_30to40.2,MSCAN,escaped,elem0,addr0,nfail0
+MFAULT CF_UP_40to30.2,MATS+,detected,elem2,addr30,nfail1
+MFAULT CF_UP_40to30.2,MARCH_C-,detected,elem2,addr30,nfail2
+MFAULT CF_UP_40to30.2,MSCAN,detected,elem3,addr30,nfail1
+MFAULT CF_DOWN_60to70.5,MATS+,escaped,elem0,addr0,nfail0
+MFAULT CF_DOWN_60to70.5,MARCH_C-,detected,elem2,addr70,nfail2
+MFAULT CF_DOWN_60to70.5,MSCAN,escaped,elem0,addr0,nfail0
+MFAULT CF_DOWN_70to60.5,MATS+,detected,elem2,addr60,nfail1
+MFAULT CF_DOWN_70to60.5,MARCH_C-,detected,elem3,addr60,nfail2
+MFAULT CF_DOWN_70to60.5,MSCAN,escaped,elem0,addr0,nfail0
+RESULT T8 memory faults detected: MATS+ 8/10, March C- 10/10, MSCAN 4/10
+RESULT T8 detection matrix vs. March test theory: 30 of 30 cells agree PASS
+RESULT T9 LBIST 16 patterns: signature 0x86087ce3, model 0x86087ce3, done 1 PASS
+RESULT T9 LBIST 64 patterns: signature 0x6a4dff83, model 0x6a4dff83, done 1 PASS
+RESULT T9 LBIST 256 patterns: signature 0x42e6123a, model 0x42e6123a, done 1 PASS
+LFAULT FI_PROD,0,sa0,1,1,1
+LFAULT FI_PROD,0,sa1,1,1,1
+LFAULT FI_PROD,1,sa0,1,1,1
+LFAULT FI_PROD,1,sa1,1,1,1
+LFAULT FI_PROD,2,sa0,1,1,1
+LFAULT FI_PROD,2,sa1,1,1,1
+LFAULT FI_PROD,3,sa0,1,1,1
+LFAULT FI_PROD,3,sa1,1,1,1
+LFAULT FI_PROD,4,sa0,1,1,1
+LFAULT FI_PROD,4,sa1,1,1,1
+LFAULT FI_PROD,5,sa0,1,1,1
+LFAULT FI_PROD,5,sa1,1,1,1
+LFAULT FI_PROD,6,sa0,1,1,1
+LFAULT FI_PROD,6,sa1,1,1,1
+LFAULT FI_PROD,7,sa0,1,1,1
+LFAULT FI_PROD,7,sa1,1,1,1
+LFAULT FI_PROD,8,sa0,1,1,1
+LFAULT FI_PROD,8,sa1,1,1,1
+LFAULT FI_PROD,9,sa0,1,1,1
+LFAULT FI_PROD,9,sa1,1,1,1
+LFAULT FI_PROD,10,sa0,1,1,1
+LFAULT FI_PROD,10,sa1,1,1,1
+LFAULT FI_PROD,11,sa0,1,1,1
+LFAULT FI_PROD,11,sa1,1,1,1
+LFAULT FI_PROD,12,sa0,1,1,1
+LFAULT FI_PROD,12,sa1,1,1,1
+LFAULT FI_PROD,13,sa0,1,1,1
+LFAULT FI_PROD,13,sa1,1,1,1
+LFAULT FI_PROD,14,sa0,1,1,1
+LFAULT FI_PROD,14,sa1,1,1,1
+LFAULT FI_PROD,15,sa0,1,1,1
+LFAULT FI_PROD,15,sa1,1,1,1
+LFAULT FI_SUM,0,sa0,0,1,1
+LFAULT FI_SUM,0,sa1,1,1,1
+LFAULT FI_SUM,1,sa0,0,0,1
+LFAULT FI_SUM,1,sa1,1,1,1
+LFAULT FI_SUM,2,sa0,0,1,1
+LFAULT FI_SUM,2,sa1,1,1,1
+LFAULT FI_SUM,3,sa0,0,1,1
+LFAULT FI_SUM,3,sa1,1,1,1
+LFAULT FI_SUM,4,sa0,1,1,1
+LFAULT FI_SUM,4,sa1,0,1,1
+LFAULT FI_SUM,5,sa0,0,1,1
+LFAULT FI_SUM,5,sa1,1,1,1
+LFAULT FI_SUM,6,sa0,0,1,1
+LFAULT FI_SUM,6,sa1,1,1,1
+LFAULT FI_SUM,7,sa0,1,1,1
+LFAULT FI_SUM,7,sa1,0,1,1
+LFAULT FI_SUM,8,sa0,1,1,1
+LFAULT FI_SUM,8,sa1,0,1,1
+LFAULT FI_SUM,9,sa0,0,1,1
+LFAULT FI_SUM,9,sa1,1,1,1
+LFAULT FI_SUM,10,sa0,1,1,1
+LFAULT FI_SUM,10,sa1,0,1,1
+LFAULT FI_SUM,11,sa0,0,1,1
+LFAULT FI_SUM,11,sa1,1,1,1
+LFAULT FI_SUM,12,sa0,1,1,1
+LFAULT FI_SUM,12,sa1,0,1,1
+LFAULT FI_SUM,13,sa0,0,1,1
+LFAULT FI_SUM,13,sa1,1,1,1
+LFAULT FI_SUM,14,sa0,1,1,1
+LFAULT FI_SUM,14,sa1,0,1,1
+LFAULT FI_SUM,15,sa0,0,1,1
+LFAULT FI_SUM,15,sa1,1,1,1
+LFAULT FI_SUM,16,sa0,0,1,1
+LFAULT FI_SUM,16,sa1,1,1,1
+LFAULT FI_SUM,17,sa0,1,1,1
+LFAULT FI_SUM,17,sa1,0,1,1
+LFAULT FI_SUM,18,sa0,0,1,1
+LFAULT FI_SUM,18,sa1,1,1,1
+LFAULT FI_SUM,19,sa0,1,1,1
+LFAULT FI_SUM,19,sa1,0,1,1
+LFAULT FI_SUM,20,sa0,0,0,0
+LFAULT FI_SUM,20,sa1,0,1,1
+LFAULT FI_CNTINC,0,sa0,0,1,1
+LFAULT FI_CNTINC,0,sa1,1,1,1
+LFAULT FI_CNTINC,1,sa0,0,0,1
+LFAULT FI_CNTINC,1,sa1,1,1,1
+LFAULT FI_CNTINC,2,sa0,0,1,1
+LFAULT FI_CNTINC,2,sa1,1,1,1
+LFAULT FI_CNTINC,3,sa0,1,1,1
+LFAULT FI_CNTINC,3,sa1,0,1,1
+LFAULT FI_CNTINC,4,sa0,0,1,1
+LFAULT FI_CNTINC,4,sa1,1,1,1
+LFAULT FI_CNTINC,5,sa0,0,1,1
+LFAULT FI_CNTINC,5,sa1,1,1,1
+LFAULT FI_CNTINC,6,sa0,0,1,1
+LFAULT FI_CNTINC,6,sa1,1,1,1
+LFAULT FI_CNTINC,7,sa0,0,1,1
+LFAULT FI_CNTINC,7,sa1,1,1,1
+LFAULT FI_OPDEC,0,sa0,0,0,0
+LFAULT FI_OPDEC,0,sa1,0,0,0
+LFAULT FI_OPDEC,1,sa0,1,1,1
+LFAULT FI_OPDEC,1,sa1,1,1,1
+LFAULT FI_OPDEC,2,sa0,1,1,1
+LFAULT FI_OPDEC,2,sa1,1,1,1
+LFAULT FI_OPDEC,3,sa0,1,1,1
+LFAULT FI_OPDEC,3,sa1,1,1,1
+LFAULT FI_ZERO,0,sa0,0,0,0
+LFAULT FI_ZERO,0,sa1,1,1,1
+RESULT T9 LBIST coverage with 16 patterns: 67 of 100 faults (67.0 %)
+RESULT T9 LBIST coverage with 64 patterns: 94 of 100 faults (94.0 %)
+RESULT T9 LBIST coverage with 256 patterns: 96 of 100 faults (96.0 %)
+RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
+MINI_ATE_HW: ALL TESTS PASSED (0 errors)
+shutdown command invoked

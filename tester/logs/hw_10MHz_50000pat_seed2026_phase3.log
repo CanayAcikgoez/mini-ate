@@ -1,0 +1,21 @@
+xPack Open On-Chip Debugger 0.12.0+dev-02228-ge5888bda3-dirty (2025-10-04-22:44)
+Licensed under GNU GPL v2
+For bug reports, read
+	http://openocd.org/doc/doxygen/bugs.html
+0
+Info : ftdi: if you experience problems at higher adapter clocks, try the command "ftdi tdo_sample_edge falling"
+Info : clock speed 10000 kHz
+Info : JTAG tap: mate.tap tap/device found: 0x1a7e0001 (mfg: 0x000 (<invalid>), part: 0xa7e0, ver: 0x1)
+Warn : gdb services need one or more targets defined
+RESULT T1 IDCODE read 0x1a7e0001 (expected 0x1a7e0001) PASS
+RESULT T2 BYPASS: out[32:1] 0xc0ffee11, out[0] 0 PASS
+RESULT T3 chain flush, length 85: PASS
+  pattern 7661 mismatch: po 05cc5e818f/05cc5e818f st 07ee818f/07ae818f pi 17fbb/17fbb (got/exp)
+  pattern 11361 mismatch: po 02de97c50b/02de97c50b st 0af7e50b/0af7c50b pi 349a1/349a1 (got/exp)
+  pattern 22565 mismatch: po 053d67c644/053d67c644 st 0c37e644/0c37c644 pi 49293/49293 (got/exp)
+RESULT T4 50000 random scan patterns vs reference model: 6 mismatches FAIL
+INFO T4 50000 patterns in 9470 ms (5279.8 patterns/s at adapter speed 10000 kHz)
+RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
+RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
+MINI_ATE_HW: FAILED (1 errors)
+shutdown command invoked

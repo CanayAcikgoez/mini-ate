@@ -11,12 +11,15 @@
 .4 fi\_pkg.sv\DTcomment{Fehlerinjektion (nur Simulation)}.
 .4 mac8\_core.sv\DTcomment{MAC-Einheit, Kombinatorik, Hardware-Injektor}.
 .4 mac8\_scan.sv\DTcomment{Zustandsregister mit Scan}.
+.3 bist/.
+.4 mbist.sv\DTcomment{Speicher-BIST: RAM, Fehlermodelle, March-Engine}.
+.4 lbist.sv\DTcomment{Logik-BIST: PRPG, Signaturregister, Kettensteuerung}.
 .3 jtag/.
 .4 jtag\_tap.sv\DTcomment{TAP-Controller, Instruktionsregister}.
 .3 top/.
-.4 ate\_dut\_top.sv\DTcomment{Top-Level: TAP, Datenregister, FI\_CFG, Prüfling}.
+.4 ate\_dut\_top.sv\DTcomment{Top-Level: TAP, Datenregister, BIST, Prüfling}.
 .2 tb/.
-.3 tb\_ate\_top.sv\DTcomment{Testbench: JTAG-Master, Referenzmodell, Tests T1--T7}.
+.3 tb\_ate\_top.sv\DTcomment{Testbench: JTAG-Master, Referenzmodell, Tests T1--T9}.
 .2 sim/.
 .3 run\_xsim.ps1\DTcomment{Simulation mit Vivado XSim}.
 .3 logs/\DTcomment{Logs der Simulationsläufe}.
@@ -74,6 +77,13 @@ CURVE 64 patterns: 96.0 %
 RESULT T7 FI_CFG write/read back 0x262 (expected 0x262) PASS
 RESULT T7 JTAG fault injection: 100 of 100 faults give the same result as
        fi_pkg PASS
+RESULT T8 memory faults detected: MATS+ 8/10, March C- 10/10, MSCAN 4/10
+RESULT T8 detection matrix vs. March test theory: 30 of 30 cells agree PASS
+RESULT T9 LBIST 256 patterns: signature 0x42e6123a, model 0x42e6123a, done 1
+       PASS
+RESULT T9 LBIST coverage with 16 patterns: 67 of 100 faults (67.0 %)
+RESULT T9 LBIST coverage with 64 patterns: 94 of 100 faults (94.0 %)
+RESULT T9 LBIST coverage with 256 patterns: 96 of 100 faults (96.0 %)
 RESULT T6 DUT_RESET: state after reset 0x00000000 PASS
 TB_ATE_TOP: ALL TESTS PASSED (0 errors)
 \end{lstlisting}
@@ -85,8 +95,8 @@ verdrahtet ist, sowie Vivado und OpenOCD (getestet mit xPack OpenOCD~0.12). Aus 
 \code{tester/}:
 
 \begin{lstlisting}[language={}, numbers=none, caption={Hardwaretest starten}]
-.\run_board.ps1                                  # Bitfile laden, T1-T7
-.\run_board.ps1 -NoProgram -NFpat 256 -Seed 7 -Khz 10000
+.\run_board.ps1 -Khz 5000                       # Bitfile laden, T1-T9
+.\run_board.ps1 -NoProgram -NFpat 256 -Seed 7 -Khz 5000
 .\compare_faults.ps1 -HwLog logs\<Hardware-Log> -SimLog ..\sim\logs\<Simulationslog>
 \end{lstlisting}
 

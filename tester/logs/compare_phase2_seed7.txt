@@ -1,0 +1,2 @@
+COMPARE FAULT: 100 in simulation, 100 on hardware, 100 identical, 0 different PASS
+COMPARE ALL: PASS

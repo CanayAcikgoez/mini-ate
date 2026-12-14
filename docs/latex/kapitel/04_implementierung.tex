@@ -119,6 +119,9 @@ Instruktionen.
     \code{0010} & SCAN      & 85 & Testkette: PI-Zellen, Scan-Kette, PO-Zellen \\
     \code{0011} & DUT\_RESET & 1 & hält das Zustandsregister im Reset \\
     \code{0100} & FI\_CFG    & 10 & Fehlerinjektion für den Hardwaretest (Phase~2) \\
+    \code{0101} & MBIST     & 48 & Speicher-BIST starten, Status lesen (Phase~3) \\
+    \code{0110} & MFI\_CFG  & 24 & Speicherfehler einbauen (Phase~3) \\
+    \code{0111} & LBIST     & 48 & Logik-BIST starten, Signatur lesen (Phase~3) \\
     \code{1111} & BYPASS    & 1  & Pflicht-Bypassregister \\
     sonst       & --        & 1  & wie BYPASS \\
     \bottomrule

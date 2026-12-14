@@ -27,7 +27,8 @@ Die Testbench besteht aus drei Bausteinen:
 \section{Funktionstests}
 
 Tabelle~\ref{tab:tests} zeigt die Tests und ihre Ergebnisse. Der vollständige Lauf dauert auf
-einem aktuellen Laptop etwa zwölf Sekunden. Test~T7 kam in Phase~2 hinzu.
+einem aktuellen Laptop etwa 20~Sekunden. Test~T7 kam in Phase~2 hinzu, T8 und T9 in Phase~3
+(Kapitel~\ref{chap:bist}).
 
 \begin{table}[htb]
   \centering
@@ -44,6 +45,10 @@ einem aktuellen Laptop etwa zwölf Sekunden. Test~T7 kam in Phase~2 hinzu.
     T5 & Fehlerkampagne mit 100 Stuck-at-Fehlern & siehe Abschnitt~\ref{sec:fehlerkampagne} \\
     T7 & Fehlerkampagne erneut, jeder Fehler über JTAG (\code{FI\_CFG}) gesetzt; Vergleich
          mit T5 & 100 von 100 gleich, \textcolor{ategreen}{bestanden} \\
+    T8 & Speicher-BIST: 3 Algorithmen $\times$ 10 Speicherfehler gegen die Theorie
+         & 30 von 30 gleich, \textcolor{ategreen}{bestanden} \\
+    T9 & Logik-BIST: Signatur gegen Software-Modell, Fehlerabdeckung
+         & \textcolor{ategreen}{bestanden}, 96\,\% bei 256 Mustern \\
     T6 & DUT\_RESET setzt das Zustandsregister zurück & \textcolor{ategreen}{bestanden} \\
     \bottomrule
   \end{tabularx}

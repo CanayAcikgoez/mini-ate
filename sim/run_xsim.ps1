@@ -21,6 +21,8 @@ $files = @(
     "rtl\dut\mac8_core.sv",
     "rtl\dut\mac8_scan.sv",
     "rtl\jtag\jtag_tap.sv",
+    "rtl\bist\mbist.sv",
+    "rtl\bist\lbist.sv",
     "rtl\top\ate_dut_top.sv",
     "tb\$Tb.sv"
 )

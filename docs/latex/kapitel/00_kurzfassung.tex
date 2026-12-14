@@ -31,9 +31,15 @@ auf der JTAG-Verbindung auf, während der Prüfling selbst weiter korrekt arbeit
 die JTAG-Signale über einen AXI-GPIO-Block im Chip und kommt ebenfalls für alle 100~Fehler zum
 selben Ergebnis.
 
-Geplant sind als Nächstes Memory- und Logic-BIST,
-Testmuster aus einem Open-Source-ATPG-Werkzeug, eine UVM-Testumgebung sowie eine Anbindung an
-Sprachmodelle über das Model Context Protocol.
+In der dritten Phase erhält der Chip eingebaute Selbsttests. Ein Speicher-BIST prüft einen
+Block-RAM mit drei March-Algorithmen; für zehn eingebaute Speicherfehler (Stuck-at, Transition,
+Adressdekoder, Kopplung) reproduziert er auf der Hardware genau die Vorhersage der Theorie:
+March~C$-$ findet alle, MATS+ acht, MSCAN vier. Ein Logik-BIST mit Mustergenerator und
+Signaturregister erreicht mit 256~Mustern 96\,\% Abdeckung; seine Signatur stimmt Bit für Bit
+mit einem Software-Modell überein.
+
+Geplant sind als Nächstes Testmuster aus einem Open-Source-ATPG-Werkzeug, eine
+UVM-Testumgebung sowie eine Anbindung an Sprachmodelle über das Model Context Protocol.
 
 \clearpage
 \section*{Abstract}
@@ -53,4 +59,8 @@ instruction, brings the fault campaign onto the FPGA: for all 100 faults the mea
 matches the simulation exactly, down to the first detecting pattern. A TCK frequency sweep
 shows read errors on the JTAG link from 15\,MHz on, while the device itself still responds
 correctly. Finally, the Zynq ARM cores themselves act as the tester: a Python program drives
-JTAG through an on-chip AXI GPIO and again matches the simulation for all 100 faults.
+JTAG through an on-chip AXI GPIO and again matches the simulation for all 100 faults. Phase~3 adds
+built-in self-test: a memory BIST with three March algorithms reproduces the detection matrix
+predicted by theory for ten injected memory faults (March C$-$ 10/10, MATS+ 8/10, MSCAN 4/10), and
+a logic BIST with an LFSR pattern generator and a signature register reaches 96\,\% coverage with
+256 patterns, its signature matching a software model bit for bit.

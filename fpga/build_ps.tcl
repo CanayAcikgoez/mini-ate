@@ -65,6 +65,8 @@ add_files -norecurse [list \
   [file join $root rtl dut mac8_core.sv] \
   [file join $root rtl dut mac8_scan.sv] \
   [file join $root rtl jtag jtag_tap.sv] \
+  [file join $root rtl bist mbist.sv] \
+  [file join $root rtl bist lbist.sv] \
   [file join $root rtl top ate_dut_top.sv] \
   [file join $here rtl mini_ate_ps_top.sv] ]
 add_files -fileset constrs_1 -norecurse [file join $here constraints pynq_z1_ps.xdc]

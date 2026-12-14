@@ -16,6 +16,8 @@
 //   T6  DUT_RESET instruction clears the state register
 //   T7  the T5 campaign again, with every fault set over JTAG (FI_CFG, the
 //       hardware injector): each fault must give the same result as in T5
+//   T8  memory BIST: 3 March algorithms x 10 memory faults vs. theory
+//   T9  logic BIST: signature vs. software model, fault coverage of LBIST
 //
 // Plusargs: +N_PAT=<n> (default 200), +N_FPAT=<n> (default 64), +SEED=<n>
 // Result lines start with "RESULT", the coverage curve with "CURVE",
@@ -212,6 +214,73 @@ module tb_ate_top;
     apply_list(pis, sts, n_bad, first_bad, 1'b0);
   endtask
 
+  // ---- BIST helpers (phase 3) ------------------------------------------------------------
+  localparam logic [3:0] I_MBIST = 4'b0101, I_MFI_CFG = 4'b0110, I_LBIST = 4'b0111;
+  localparam logic [31:0] LB_SEED = 32'hACE1_2468, LB_POLY = 32'h8020_0003;
+  typedef struct { string name; logic [23:0] cfg; bit exp [3]; } mf_t;
+
+  task automatic set_mfi(input logic [23:0] cfg);
+    logic [MAXL-1:0] d, o;
+    d = '0; d[23:0] = cfg;
+    shift_ir(I_MFI_CFG);
+    shift_dr(24, d, o);
+  endtask
+
+  // start a memory BIST run, give it 6000 clocks in Run-Test/Idle, read the status
+  task automatic mbist_run(input logic [1:0] alg, output logic [47:0] st);
+    logic [MAXL-1:0] d, o;
+    shift_ir(I_MBIST);
+    d = '0; d[0] = 1'b1; d[2:1] = alg;
+    shift_dr(48, d, o);
+    repeat (6000) tick0(0);
+    shift_dr(48, '0, o);
+    st = o[47:0];
+  endtask
+
+  task automatic set_fi_cfg(input logic [9:0] cfg);
+    logic [MAXL-1:0] d, o;
+    d = '0; d[9:0] = cfg;
+    shift_ir(I_FI_CFG);
+    shift_dr(10, d, o);
+  endtask
+
+  task automatic lbist_run(input int npat, output logic [31:0] sig, output bit done);
+    logic [MAXL-1:0] d, o;
+    shift_ir(I_LBIST);
+    d = '0; d[0] = 1'b1; d[16:1] = npat[15:0];
+    shift_dr(48, d, o);
+    repeat (npat * (L + 1) + L + 4) tick0(0);
+    shift_dr(48, '0, o);
+    done = o[0];
+    sig  = o[33:2];
+  endtask
+
+  // Software model of the logic BIST: PRPG -> chain -> capture -> SISR, using
+  // the reference model for every capture. Chain position p counted from TDI:
+  // p 0..18 = PI cells, 19..47 = state bits 0..28, 48..84 = PO cells 0..36.
+  function automatic logic [31:0] lbist_model(input int npat);
+    logic [31:0] prpg, sisr;
+    logic [L-1:0] ch;
+    logic [ST_W-1:0] st_n;
+    logic [PO_W-1:0] po_n;
+    bit out, in;
+    prpg = LB_SEED; sisr = '0; ch = '0;
+    for (int k = 0; k <= npat; k++) begin
+      for (int c = 0; c < L; c++) begin
+        out  = ch[L-1];
+        in   = prpg[0];
+        prpg = (prpg >> 1) ^ (prpg[0] ? LB_POLY : 32'd0);
+        if (k > 0) sisr = (sisr >> 1) ^ (sisr[0] ? LB_POLY : 32'd0) ^ {out, 31'd0};
+        ch = {ch[L-2:0], in};
+      end
+      if (k == npat) break;
+      ref_model(ch[PI_W-1:0], ch[PI_W +: ST_W], st_n, po_n);
+      ch[PI_W +: ST_W]        = st_n;
+      ch[PI_W + ST_W +: PO_W] = po_n;
+    end
+    return sisr;
+  endfunction
+
   // ---- tests ---------------------------------------------------------------------------
   initial begin
     logic [MAXL-1:0] o, din;
@@ -357,6 +426,112 @@ module tb_ate_top;
       $display("RESULT T7 JTAG fault injection: %0d of %0d faults give the same result as fi_pkg %s",
                n_agree, n_faults7, n_agree == n_faults7 ? "PASS" : "FAIL");
       if (n_agree != n_faults7) errors++;
+    end
+
+    // T8 ----------------------------------------------------------------------
+    // Memory BIST: every algorithm against every memory fault model. The
+    // expected detection matrix comes from March test theory (see the
+    // documentation); the run must reproduce it exactly.
+    begin
+      // cfg = {en, type[1:0], val, a[7:0], b[7:0], bit[3:0]}
+      mf_t mf [10];
+      string alg_name [3];
+      string res;
+      logic [47:0] st;
+      int n_ok, n_det [3];
+      alg_name = '{"MATS+", "MARCH_C-", "MSCAN"};
+      //                                 en type  val  a        b        bit      MATS+ C-  MSCAN
+      mf[0] = '{"SAF0_17.3",       {1'b1, 2'd0, 1'b0, 8'd17,  8'd0,   4'd3},  '{1, 1, 1}};
+      mf[1] = '{"SAF1_200.15",     {1'b1, 2'd0, 1'b1, 8'd200, 8'd0,   4'd15}, '{1, 1, 1}};
+      mf[2] = '{"TF_UP_5.0",       {1'b1, 2'd1, 1'b1, 8'd5,   8'd0,   4'd0},  '{1, 1, 1}};
+      mf[3] = '{"TF_DOWN_99.7",    {1'b1, 2'd1, 1'b0, 8'd99,  8'd0,   4'd7},  '{0, 1, 0}};
+      mf[4] = '{"AF_10to20",       {1'b1, 2'd2, 1'b0, 8'd10,  8'd20,  4'd0},  '{1, 1, 0}};
+      mf[5] = '{"AF_200to50",      {1'b1, 2'd2, 1'b0, 8'd200, 8'd50,  4'd0},  '{1, 1, 0}};
+      mf[6] = '{"CF_UP_30to40.2",  {1'b1, 2'd3, 1'b1, 8'd30,  8'd40,  4'd2},  '{1, 1, 0}};
+      mf[7] = '{"CF_UP_40to30.2",  {1'b1, 2'd3, 1'b1, 8'd40,  8'd30,  4'd2},  '{1, 1, 1}};
+      mf[8] = '{"CF_DOWN_60to70.5",{1'b1, 2'd3, 1'b0, 8'd60,  8'd70,  4'd5},  '{0, 1, 0}};
+      mf[9] = '{"CF_DOWN_70to60.5",{1'b1, 2'd3, 1'b0, 8'd70,  8'd60,  4'd5},  '{1, 1, 0}};
+
+      // fault-free memory: every algorithm must pass
+      set_mfi('0);
+      for (int a = 0; a < 3; a++) begin
+        mbist_run(a[1:0], st);
+        $display("RESULT T8 %s fault-free: done %0b fail %0b %s", alg_name[a], st[0], st[1],
+                 (st[0] && !st[1]) ? "PASS" : "FAIL");
+        if (!(st[0] && !st[1])) errors++;
+      end
+      // MFI_CFG read back
+      begin
+        logic [MAXL-1:0] d, o;
+        d = '0; d[23:0] = mf[9].cfg;
+        shift_ir(I_MFI_CFG);
+        shift_dr(24, d, o);
+        shift_dr(24, '0, o);
+        $display("RESULT T8 MFI_CFG write/read back 0x%06h (expected 0x%06h) %s", o[23:0],
+                 mf[9].cfg, o[23:0] == mf[9].cfg ? "PASS" : "FAIL");
+        if (o[23:0] != mf[9].cfg) errors++;
+      end
+      n_ok = 0; n_det = '{0, 0, 0};
+      foreach (mf[f]) begin
+        for (int a = 0; a < 3; a++) begin
+          set_mfi(mf[f].cfg);
+          mbist_run(a[1:0], st);
+          if (st[1]) res = "detected"; else res = "escaped";
+          $display("MFAULT %s,%s,%s,elem%0d,addr%0d,nfail%0d", mf[f].name, alg_name[a],
+                   res, st[4:2], st[13:6], st[45:30]);
+          if (st[1]) n_det[a]++;
+          if (st[0] && st[1] == mf[f].exp[a]) n_ok++;
+          else $display("  T8 %s / %s: got %0b, theory says %0b", mf[f].name, alg_name[a],
+                        st[1], mf[f].exp[a]);
+        end
+      end
+      set_mfi('0);
+      $display("RESULT T8 memory faults detected: MATS+ %0d/10, March C- %0d/10, MSCAN %0d/10",
+               n_det[0], n_det[1], n_det[2]);
+      $display("RESULT T8 detection matrix vs. March test theory: %0d of 30 cells agree %s",
+               n_ok, n_ok == 30 ? "PASS" : "FAIL");
+      if (n_ok != 30) errors++;
+    end
+
+    // T9 ----------------------------------------------------------------------
+    // Logic BIST: signature against the software model, then the logic fault
+    // campaign (FI_CFG faults) with LBIST instead of tester patterns.
+    begin
+      int lb_n [3];
+      logic [31:0] gold [3], sig;
+      bit done;
+      int n_det [3], n_faults;
+      lb_n = '{16, 64, 256};
+      set_fi_cfg('0);
+      foreach (lb_n[i]) begin
+        gold[i] = lbist_model(lb_n[i]);
+        lbist_run(lb_n[i], sig, done);
+        $display("RESULT T9 LBIST %0d patterns: signature 0x%08h, model 0x%08h, done %0b %s",
+                 lb_n[i], sig, gold[i], done, (done && sig == gold[i]) ? "PASS" : "FAIL");
+        if (!(done && sig == gold[i])) errors++;
+      end
+      n_det = '{0, 0, 0}; n_faults = 0;
+      for (int s = 0; s < FI_NUM_SITES; s++) begin
+        for (int bt = 0; bt < FI_WIDTH[s]; bt++) begin
+          for (int v = 0; v < 2; v++) begin
+            bit det [3];
+            fi_site_e site_v;
+            site_v = fi_site_e'(s);
+            set_fi_cfg({1'b1, v[0], 3'(s), 5'(bt)});
+            foreach (lb_n[i]) begin
+              lbist_run(lb_n[i], sig, done);
+              det[i] = (sig != gold[i]);
+              if (det[i]) n_det[i]++;
+            end
+            n_faults++;
+            $display("LFAULT %s,%0d,sa%0d,%0d,%0d,%0d", site_v.name(), bt, v, det[0], det[1], det[2]);
+          end
+        end
+      end
+      set_fi_cfg('0);
+      foreach (lb_n[i])
+        $display("RESULT T9 LBIST coverage with %0d patterns: %0d of %0d faults (%0.1f %%)",
+                 lb_n[i], n_det[i], n_faults, 100.0 * n_det[i] / n_faults);
     end
 
     // T6 ----------------------------------------------------------------------

@@ -30,15 +30,25 @@ Schließlich läuft der Tester auch auf den ARM-Kernen des Boards selbst, ohne P
 Auch er liefert für alle 100~Fehler dasselbe Ergebnis. Damit ist die Zielarchitektur aus
 Kapitel~\ref{chap:architektur} erreicht.
 
+\section{Fazit Phase 3}
+
+Mit dem Speicher- und dem Logik-BIST prüft der Chip Teile von sich selbst; der Tester startet
+nur noch und liest das Ergebnis. Der Speicher-BIST zeigt an einem kleinen Block-RAM, warum die
+Wahl des March-Algorithmus zählt: Für zehn eingebaute Speicherfehler trifft die Hardware in
+allen 30~Fällen die Vorhersage der Theorie, und nur March~C$-$ findet jede Fehlerklasse. Der
+Logik-BIST erreicht mit 256~Mustern 96\,\% und scheitert an denselben vier Fehlern wie die
+Zufallsmuster des Testers. Seine Signatur lässt sich in Software exakt vorhersagen. Simulation
+und beide Hardwaretester stimmen auch hier Zeile für Zeile überein.
+
 \section{Nächste Schritte}
 
 \begin{description}
   \item[Schiebe-Einheit in Hardware:] Ein kleiner JTAG-Master in der programmierbaren Logik,
         der ganze Datenregister auf einmal schiebt, beschleunigt den Tester auf den ARM-Kernen
         gegenüber dem Bit-Bang aus Python deutlich.
-  \item[Phase 3 -- BIST:] Ein Memory-BIST mit dem March-C$-$-Algorithmus prüft einen Block-RAM;
-        ein Logic-BIST mit LFSR und MISR prüft die MAC-Einheit ohne externen Tester. Beide
-        werden über eigene JTAG-Instruktionen gestartet und ausgelesen.
+  \item[Testpunkte für den Logik-BIST:] Ein zusätzlicher Steuerpunkt, der den Akkumulator
+        gezielt auf null setzt, würde den zufallsresistenten Fehler am Null-Flag für den
+        Logik-BIST erreichbar machen.
   \item[Phase 4 -- ATPG auf Gatterebene:] Die synthetisierte Netzliste wird mit einem
         Open-Source-Werkzeug auf Stuck-at-Fehler untersucht. Die erzeugten Muster laufen über
         dieselbe JTAG-Kette auf der Hardware.

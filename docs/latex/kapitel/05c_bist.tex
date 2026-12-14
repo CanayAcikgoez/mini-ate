@@ -1,0 +1,203 @@
+\chapter{Eingebauter Selbsttest (Phase 3)}
+\label{chap:bist}
+
+Bisher kam jedes Testmuster von außen. In Phase~3 erhält der Chip zwei eingebaute
+Selbsttests (\emph{Built-In Self-Test}, BIST): einen Speichertest für einen Block-RAM und einen
+Logiktest für die MAC-Einheit. Der Tester startet sie nur noch über JTAG und liest das Ergebnis
+zurück. Beide laufen auf TCK: Der Tester gibt ihnen im Zustand \emph{Run-Test/Idle} die nötigen
+Takte. Genau dafür sieht IEEE~1149.1 die Instruktion RUNBIST vor \cite{ieee1149}.
+
+\section{Grundlagen}
+
+\subsection*{Speicherfehler und March-Tests}
+
+Speicher werden nicht mit Zufallsmustern, sondern mit festen Algorithmen geprüft, weil ihre
+typischen Defekte bekannte Muster haben \cite{wang}:
+\begin{description}
+  \item[Stuck-at (SAF):] eine Zelle liefert immer denselben Wert.
+  \item[Transition (TF):] eine Zelle kann nur in eine Richtung nicht umschalten, etwa nie von 1
+        auf 0.
+  \item[Adressdekoder (AF):] ein Zugriff auf eine Adresse erreicht ein anderes Wort.
+  \item[Kopplung (CF):] das Umschalten einer Zelle (Aggressor) verändert eine andere Zelle
+        (Opfer). Hier verwendet: die Inversionskopplung CFin, bei der das Opfer kippt.
+\end{description}
+Ein March-Test besteht aus Elementen, die nacheinander alle Adressen aufsteigend ($\Uparrow$),
+absteigend ($\Downarrow$) oder in beliebiger Richtung ($\Updownarrow$) durchlaufen und an jeder
+Adresse eine kurze Folge von Lese- und Schreiboperationen ausführen. \enquote{r0} heißt: lies
+und erwarte 0, \enquote{w1} heißt: schreibe 1. Tabelle~\ref{tab:march} zeigt die drei
+implementierten Algorithmen. Ihre Länge wird in Vielfachen der Wortzahl $N$ angegeben.
+
+\begin{table}[htb]
+  \centering
+  \caption{Implementierte March-Algorithmen}
+  \label{tab:march}
+  \begin{tabular}{@{}l l c@{}}
+    \toprule
+    Algorithmus & Elemente & Länge \\
+    \midrule
+    MSCAN    & $\Updownarrow$(w0); $\Updownarrow$(r0); $\Updownarrow$(w1); $\Updownarrow$(r1) & 4N \\
+    MATS+    & $\Updownarrow$(w0); $\Uparrow$(r0,w1); $\Downarrow$(r1,w0) & 5N \\
+    March C$-$ & $\Updownarrow$(w0); $\Uparrow$(r0,w1); $\Uparrow$(r1,w0);
+               $\Downarrow$(r0,w1); $\Downarrow$(r1,w0); $\Updownarrow$(r0) & 10N \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection*{Logik-BIST}
+
+Ein Logik-BIST ersetzt den externen Tester durch zwei kleine Schaltungen auf dem Chip: einen
+Mustergenerator (\emph{Pseudo-Random Pattern Generator}, PRPG), meist ein linear
+rückgekoppeltes Schieberegister (LFSR), und einen Antwortverdichter, der alle Antworten zu einer
+Signatur zusammenfasst. Bei einer einzelnen Scan-Kette ist das ein serielles
+Signaturregister (SISR), bei mehreren parallelen Ketten ein MISR. Ein Fehler gilt als erkannt,
+wenn die Signatur von der des fehlerfreien Chips abweicht. Weil die Verdichtung Information
+verliert, kann ein Fehler zufällig dieselbe Signatur erzeugen (\emph{Aliasing}). Bei einem
+32-Bit-Register liegt die Wahrscheinlichkeit dafür bei etwa $2^{-32}$.
+
+\section{Implementierung}
+
+\subsection*{Speicher-BIST}
+
+Das Modul \code{rtl/bist/mbist.sv} enthält einen Speicher mit 256~Wörtern zu 16~Bit, den
+Vivado als Block-RAM (RAMB18) umsetzt, eine Zustandsmaschine für die March-Algorithmen und
+einen Fehlerinjektor für die vier Fehlermodelle. Die Algorithmen stehen als kleine Tabelle aus
+Elementen im Code: Richtung, eine oder zwei Operationen, Lesen oder Schreiben, Datenwert.
+
+Jede Schreiboperation ist intern ein Lesen-Ändern-Schreiben über zwei Takte. Nur so kennen die
+Fehlermodelle den alten Zellwert: Ein Transitionsfehler muss wissen, ob die Zelle tatsächlich
+umschalten würde, und ein Kopplungsfehler muss erkennen, ob der Aggressor in die auslösende
+Richtung kippt. Löst er aus, schreibt die Zustandsmaschine in zwei weiteren Takten das
+invertierte Bit in das Opferwort. Ein Adressdekoderfehler lenkt jeden Zugriff auf die Adresse
+$a$ auf das Wort $b$ um.
+
+Vor jedem Lauf schreibt die Maschine einmal fehlerfrei 0 in alle Wörter. Das bildet den
+definierten Zustand nach dem Einschalten nach und sorgt dafür, dass ein Ergebnis nicht davon
+abhängt, was ein vorheriger Lauf im Speicher hinterlassen hat. Das Statusregister meldet, ob der
+Lauf beendet ist und ob ein Lesevergleich fehlschlug, dazu den ersten Fehler (Element, Operation,
+Adresse, gelesener Wert) und die Zahl der fehlgeschlagenen Lesezugriffe.
+
+\subsection*{Logik-BIST}
+
+Das Modul \code{rtl/bist/lbist.sv} steuert die vorhandene 85-Bit-Testkette selbst. Ein
+32-Bit-LFSR mit dem Polynom $x^{32}+x^{22}+x^2+x+1$ liefert das Bit am Ketteneingang. Nach
+85~Schiebetakten folgt ein Funktionstakt, danach wird die Antwort herausgeschoben und
+gleichzeitig das nächste Muster hinein. Das Bit am Kettenende fließt in das Signaturregister,
+das dasselbe Polynom verwendet. Der Inhalt der Kette vor dem ersten Muster wird nicht
+verdichtet. So hängt die Signatur nur von der Musterzahl ab und nicht davon, was zuvor in der
+Kette stand.
+
+Im Top-Level wählt ein Multiplexer, wer die Kette bedient: der TAP bei der Instruktion SCAN oder
+der LBIST-Controller, solange er läuft. Beides gleichzeitig ist ausgeschlossen, weil während
+eines LBIST-Laufs die Instruktion LBIST aktiv ist.
+
+\subsection*{Steuerung über JTAG}
+
+Tabelle~\ref{tab:bistinstr} zeigt die drei neuen Instruktionen. Der Ablauf ist bei beiden
+Selbsttests gleich: Startbit und Parameter schieben, im Zustand \emph{Run-Test/Idle} genügend
+TCK-Takte geben, dann das Statusregister lesen. Der Speichertest braucht bei March~C$-$ etwa
+5\,400~Takte, der Logiktest mit 256~Mustern rund 22\,100.
+
+\begin{table}[htb]
+  \centering
+  \caption{JTAG-Instruktionen für den Selbsttest}
+  \label{tab:bistinstr}
+  \begin{tabularx}{\textwidth}{@{}l l c X@{}}
+    \toprule
+    Code & Name & DR-Länge & Funktion \\
+    \midrule
+    \code{0101} & MBIST   & 48 & Start mit Algorithmus; Status mit erstem Fehler und Fehlerzahl \\
+    \code{0110} & MFI\_CFG & 24 & Speicherfehler \code{\{en, Typ, Wert, a, b, Bit\}}; durch TAP-Reset gelöscht \\
+    \code{0111} & LBIST   & 48 & Start mit Musterzahl; Status mit Signatur und Musterzähler \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\section{Ergebnisse}
+
+\subsection*{Speicher-BIST gegen die Theorie}
+
+Für zehn eingebaute Speicherfehler lässt sich aus der March-Theorie vorhersagen, welcher
+Algorithmus sie findet. Die Testbench (T8) und beide Hardwaretester prüfen alle 30
+Kombinationen gegen diese Vorhersage (Tabelle~\ref{tab:mbistmatrix}). Alle 30 stimmen überein,
+in der Simulation wie auf dem Board.
+
+\begin{table}[htb]
+  \centering
+  \caption{Erkennung eingebauter Speicherfehler (\checkmark\ erkannt, -- nicht erkannt)}
+  \label{tab:mbistmatrix}
+  \begin{tabular}{@{}l c c c@{}}
+    \toprule
+    Fehler & MATS+ & March C$-$ & MSCAN \\
+    \midrule
+    SAF0, Wort 17, Bit 3              & \checkmark & \checkmark & \checkmark \\
+    SAF1, Wort 200, Bit 15            & \checkmark & \checkmark & \checkmark \\
+    TF, kann nicht steigen (Wort 5)   & \checkmark & \checkmark & \checkmark \\
+    TF, kann nicht fallen (Wort 99)   & --         & \checkmark & -- \\
+    AF, 10 $\to$ 20                   & \checkmark & \checkmark & -- \\
+    AF, 200 $\to$ 50                  & \checkmark & \checkmark & -- \\
+    CFin steigend, 30 $\to$ 40        & \checkmark & \checkmark & -- \\
+    CFin steigend, 40 $\to$ 30        & \checkmark & \checkmark & \checkmark \\
+    CFin fallend, 60 $\to$ 70         & --         & \checkmark & -- \\
+    CFin fallend, 70 $\to$ 60         & \checkmark & \checkmark & -- \\
+    \midrule
+    erkannt                           & 8 / 10 & 10 / 10 & 4 / 10 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die Lücken lassen sich direkt aus den Elementen ablesen. MSCAN liest jedes Wort nur direkt nach
+einem vollständigen Schreibdurchlauf. Ein Adressdekoderfehler bleibt so unsichtbar, weil beide
+betroffenen Adressen immer denselben Wert enthalten. MATS+ schreibt im letzten Element 0, liest
+danach aber nicht mehr. Ein Transitionsfehler, der das Fallen verhindert, und eine fallende
+Kopplung auf eine höhere Adresse fallen deshalb nicht auf. March~C$-$ liest nach jedem
+Schreibdurchlauf in beiden Richtungen zurück und findet alle vier Fehlerklassen. Das erklärt,
+warum March~C$-$ in der Industrie der übliche Standardtest ist, obwohl er doppelt so lang ist wie
+MATS+.
+
+\subsection*{Logik-BIST}
+
+Alle drei Tester sagen die Signatur mit einem eigenen Software-Modell aus PRPG, Kette,
+Referenzmodell und Signaturregister voraus. Für 16, 64 und 256~Muster stimmt die Signatur der
+Hardware Bit für Bit mit dem Modell überein. Für die Fehlerabdeckung wird jeder der
+100~Stuck-at-Fehler über \code{FI\_CFG} eingeschaltet und die Signatur mit der fehlerfreien
+verglichen (Tabelle~\ref{tab:lbistcov}).
+
+\begin{table}[htb]
+  \centering
+  \caption{Fehlerabdeckung des Logik-BIST}
+  \label{tab:lbistcov}
+  \begin{tabular}{@{}l c c c@{}}
+    \toprule
+    Muster & 16 & 64 & 256 \\
+    \midrule
+    erkannte Fehler (von 100) & 67 & 94 & 96 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Die vier Fehler, die der Logik-BIST nicht findet, sind dieselben, die auch den Zufallsmustern
+des Testers entgehen: die zwei zufallsresistenten und die zwei redundanten
+(Abschnitt~\ref{sec:fehlerkampagne}). Ein Logik-BIST hat damit dieselbe Schwäche wie jeder
+Zufallstest. In der Praxis ergänzt man ihn deshalb um wenige deterministische Muster oder um
+Testpunkte, die schwer erreichbare Zustände leichter einstellbar machen.
+
+\subsection*{Simulation gegen Hardware}
+
+Wie in Phase~2 werden die Logs Zeile für Zeile verglichen, jetzt mit drei Arten von Zeilen:
+Scan-Fehlerkampagne, Speicher-BIST und Logik-BIST. Für den PC-Tester mit beiden Startwerten
+(1 und 7) und den Tester auf den ARM-Kernen mit Startwert~1 stimmen alle 230~Zeilen mit der
+Simulation überein: Ergebnisklasse und erstes erkennendes Muster,
+erstes fehlerhaftes March-Element mit Adresse und Fehlerzahl sowie die Erkennung bei jeder
+LBIST-Länge.
+
+Der PC-Tester lief für diese Messungen mit 5\,MHz. Bei 10\,MHz traten mit dem Bitfile von
+Phase~3 an einem späteren Tag vereinzelte Lesefehler auf (6 bis 9 von 50\,000~Mustern, wieder
+einzelne Bits von 0 nach 1). Der TDO-Pfad im FPGA ist dabei nur 0,3\,ns länger als zuvor. Die
+Ursache liegt also weiterhin in der Steckverbindung, deren Reserve bei 10\,MHz knapp ist.
+
+Eine Beobachtung aus dem Betrieb: Wurde das FPGA per JTAG aus Vivado neu geladen, während
+PYNQ-Linux das Overlay nutzte, fror das Board beim nächsten Lauf des Testers auf den ARM-Kernen
+vollständig ein. Wahrscheinlichste Ursache ist ein AXI-Zugriff auf die programmierbare Logik,
+in der zu diesem Zeitpunkt kein passender Empfänger mehr existierte. Ein solcher Zugriff wird
+nie beantwortet und blockiert den Prozessor. Vor dem Wechsel zurück zum ARM-Tester muss das
+Board deshalb neu gestartet werden.
